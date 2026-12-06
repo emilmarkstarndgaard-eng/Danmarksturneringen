@@ -40,12 +40,15 @@
   .skjult { display:none; }
   @media print { header, .raekke, .faner, details > summary { display:none; } details { display:block; } .kort { border:0; } }
 </style>
-</head>
+<style>
+header .header-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+header .nav-button{display:inline-flex;align-items:center;justify-content:center;padding:11px 18px;border-radius:9px;background:#fff;color:#1f3864!important;font-weight:700;text-decoration:none;border:1px solid #e2e8f0;box-shadow:0 3px 9px #0002}
+header .nav-button:hover{background:#eaf1fb}
+header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
+@media(max-width:640px){header .nav-button{width:100%}}
+</style></head>
 <body>
-<header>
-  <h1>Danmarksturneringen – resultater</h1>
-  <p id="undertitel">Indlæser …</p>
-</header>
+<header><div class="header-inner"><div><h1>Danmarksturneringen – resultater</h1><p id="undertitel">Indlæser …</p></div><nav><a class="nav-button" href="rangliste.html">10m Rangliste ↗</a></nav></div></header>
 <main>
   <div id="besked" class="besked skjult"></div>
   <div class="raekke">
