@@ -1,0 +1,93 @@
+<!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Danmarksturneringen · 10 m · Runde 3</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142d40;background:#f0f4f6;font:16px/1.45 system-ui}header{background:#102e42;color:white;padding:22px max(4%,(100% - 1220px)/2);border-bottom:5px solid #21b698}header b{letter-spacing:.13em;font-size:13px}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}main{max-width:1260px;padding:18px;margin:auto}section,dialog{border:none;background:white;border-radius:12px;padding:18px;overflow:auto;margin:15px 0}dialog{margin:auto;max-width:min(550px,96%)}dialog::backdrop{background:#102e4290}button,input,select,a{font:inherit;padding:9px 13px;border:1px solid #b8cbd1;border-radius:7px;background:white;color:#183748;margin:3px;max-width:100%}button,a{cursor:pointer;display:inline-block;text-decoration:none;font-weight:600}button:hover,.on{background:#086c62;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid #dee7ea;text-align:left}th{background:#e8f2f3}td:last-child{font-weight:bold}h2{font-size:20px;margin:6px 0 12px}small{display:block;color:#456174}#msg{color:#953d12;font-weight:bold}#stamp{color:#8ef0d2}#ser input{width:70px;padding:6px}label{display:inline-block}summary{cursor:pointer}nav{margin:8px 0}#banner{font-weight:bold;color:#963800}tr{break-inside:avoid}h2{break-after:avoid}
+@media print{body,header{background:white;color:black}nav,button,a,input,select,dialog,#msg,.hideprint{display:none!important}main,section,header{padding:0;overflow:visible}#stamp{color:#222}td,th{padding:3px;font-size:10pt}thead{display:table-header-group}h1{font-size:18pt}#banner{color:black}section{border-radius:0}}
+</style>
+<header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>10 m luftpistol · Runde 3</h1><div id="stamp"></div></header>
+<main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
+<script src="config.js"></script><script>
+'use strict';
+const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),admin=location.pathname.endsWith('/runde3-admin.html'),air=x=>x.disciplin==='10m Luft',r3=x=>air(x)&&x.runde===3;
+let token='',data,view='Alle',working=false,updated='',rotate=null;
+function msg(t){$('msg').textContent=t}
+async function request(path,b,priv=false){
+ const h={'Content-Type':'application/json',apikey:C.SUPABASE_KEY};if(priv)h.Authorization='Bearer '+token;
+ const r=await fetch(C.SUPABASE_URL+'/'+path,{method:'POST',headers:h,body:JSON.stringify(b),cache:'no-store',signal:AbortSignal.timeout(30000)});
+ const j=await r.json();if(!r.ok)throw Error(j.message||j.msg||j.error_description||'Prøv igen');return j
+}
+function table(head,rows){return '<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function block(title,h,rows){return rows.length?'<section><h2>'+esc(title)+'</h2>'+table(h,rows)+'</section>':''}
+function report(){
+ const d=data,keep=x=>view==='Alle'||x===view,groups=(a,k,fn)=>[...new Set(a.map(x=>x[k]))].map(g=>fn(g,a.filter(x=>x[k]===g))).join('');
+ let html='';
+ const list=d.individuel.filter(air),teams=d.stilling.filter(air),sc=d.holdscorer.filter(r3),matches=d.kampe.filter(r3);
+ const ready=list.some(x=>x.runder[2]!=null)||sc.some(x=>x.score>0);
+ $('nav').innerHTML=['Alle','Hold','Kampe','Individuelt'].map(t=>'<button class="'+(t===view?'on':'')+'" onclick="view=this.textContent;report()">'+t+'</button>').join('')+' <button onclick="window.print()">Udskriv / PDF</button> <a href="resultater.html">Sæsonoversigt</a>'+(admin?'':' <button onclick="screenMode()">Skærmvisning</button>');
+ if(!ready){$('body').innerHTML='<section><h2>Afventer offentliggørelse</h2>Runde 3 vises her, når resultaterne er godkendt.</section>';return}
+ if(keep('Hold'))html+=groups(teams,'division',(g,rs)=>block('Holdstilling · '+g,['Pl.','Hold','R3','Point','Kampe','Samlet'],rs.map(x=>[esc(x.placering),esc(x.hold),esc(sc.find(s=>s.hold===x.hold)?.score),x.med_point?esc(x.point):'–',x.med_point?esc(x.kampe):'–',esc(x.score)])));
+ if(keep('Kampe'))html+=groups([...new Set([...matches,...sc].map(x=>x.division))].map(division=>({division})),'division',g=>{
+ let a=matches.filter(x=>x.division===g);if(!a.length)a=sc.filter(x=>x.division===g);
+ return block('Runde 3 · '+g,['Pulje','Hold og tællende skytter','Status','Point','Score'],a.map(x=>[esc(x.pulje),esc(x.hold)+d.taellere.filter(t=>r3(t)&&t.hold===x.hold).map(t=>'<small>'+esc(t.skytte)+(t.reserve?' (reserve)':'')+' · '+esc(t.serier.join(' – '))+' = '+esc(t.total)+'</small>').join(''),esc(x.status),esc(x.point),esc(x.score)]))});
+ if(keep('Individuelt'))html+=groups(list,'klasse',(g,rs)=>block('Individuel stilling · '+g,['Pl.','Skytte','Forening','R1','R2','R3','Samlet'],rs.map(x=>[esc(x.placering),esc(x.navn),esc(x.forening),...x.runder.slice(0,3).map(esc),esc(x.total)])));
+ $('body').innerHTML=html||'<section>Ingen resultater i denne visning.</section>'
+}
+function screenMode(){window.scrollTo(0,0);if(rotate){clearInterval(rotate);rotate=null;document.exitFullscreen?.().catch(()=>{});return}document.documentElement.requestFullscreen?.().catch(()=>{});rotate=setInterval(()=>{if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)window.scrollTo(0,0);else window.scrollBy(0,1)},45)}
+async function live(){if(working)return;working=true;try{const d=await request('rest/v1/rpc/hent_resultater',{p_saeson:'2026/2027'});if(!data||updated!==d.opdateret){data=d;updated=d.opdateret;report()}$('stamp').textContent='Officiel livevisning · Kontrolleret '+new Date().toLocaleTimeString('da-DK')+' · Opdateres hvert minut';msg('')}catch(e){msg('Ingen forbindelse. Seneste visning kan være forældet. '+e.message)}finally{working=false}}
+if(!admin){live();setInterval(live,60000)}
+</script>
+<dialog id="edit"><form id="editForm"><h2 id="who"></h2><p id="info"></p><div id="ser"></div><label id="countLabel"><input type="checkbox" id="asTeam">Tæl med på hold</label><p><input required id="why" placeholder="Årsag til registrering" maxlength="250"></p><button class="on" id="save">Gem kladde</button><button type="button" onclick="$('edit').close()">Annuller</button><p id="err"></p></form></dialog>
+<script>
+let state,filter='Mangler',picked=new Set(),current,proof='';
+const rpc=p=>request('rest/v1/rpc/dkt3',{p},true),total=r=>r.v.reduce((s,n)=>s+n,0),ids=()=>[...picked].sort((a,b)=>a-b);
+async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
+function login(){
+ $('stamp').textContent='Turneringsadministration';
+ $('panel').innerHTML='<section><h2>Administratorlogin</h2><form id="auth"><input type="email" placeholder="E-mail" autocomplete="username" required id="email"><input type="password" placeholder="Adgangskode" autocomplete="current-password" required id="pw" minlength="8"><button class="on">Log ind</button><button value="signup">Opret konto</button></form><p>Første gang skal du vælge Opret konto, bekræfte din e-mail og derefter logge ind her. Kun den godkendte turneringskonto har adgang.</p><div id="notice"></div></section>';
+ $('auth').onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';run(async()=>{
+ const j=await request('auth/v1/'+(signup?'signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):'token?grant_type=password'),{email:$('email').value.trim(),password:$('pw').value});
+ $('pw').value='';if(signup){$('notice').textContent='Åbn bekræftelsesmailen og vend tilbage til denne side for at logge ind. Hvis du har en konto, så log ind.';return}
+ token=j.access_token;await loadRows()})}
+}
+async function loadRows(){
+ state=await rpc({action:'list'});picked.clear();proof='';
+ $('stamp').textContent='Administration · '+state.missing.length+' mangler · '+state.rows.filter(x=>!x.ok).length+' kladder · '+state.rows.filter(x=>x.ok).length+' offentlige';
+ $('panel').innerHTML='<nav><button onclick="run(loadRows)">Hent igen</button><a href="runde3-live.html" target="_blank" rel="noopener">Åbn officiel livevisning ↗</a><button onclick="logout()">Log ud</button></nav><details><summary>Kontrolpunkter fra importen</summary><p>Mikael Green, 328, er uden registermatch og er udeladt. Anders Myssen står individuelt. Tjek Jacob Bartholdy (532) og Per W. Jørgensen (326), der står på 15 m. Ret kun efter bekræftelse. Carsten Weinreich og Marie Louise Christensen har adskilte hold- og individuelle resultater. Ølstykke 2 har et tidligere godkendt nul.</p></details><div id="controls"></div>';
+ list()
+}
+function list(){
+ $('banner').textContent='';$('nav').innerHTML='';$('controls').innerHTML='<nav>'+['Mangler','Kladder','Offentlige','Hold'].map(f=>'<button class="'+(filter===f?'on':'')+'" onclick="filter=this.textContent;list()">'+f+'</button>').join('')+' <input id="query" placeholder="Søg forening, hold, skytte" oninput="draw()"></nav><button onclick="allRows()">Vælg alle kladder</button> <button onclick="picked.clear();draw()">Ryd valg</button> <button class="on" id="preview" onclick="run(preview)"></button><small>Valg gælder også skjulte rækker. Kun resultatlisten efter forhåndsvisning kan udgives.</small>';draw()
+}
+const number=h=>new Set(state.rows.filter(r=>r.h===h).map(r=>r.sk)).size;
+function allRows(){picked=new Set(state.rows.filter(r=>!r.ok).map(r=>r.id));draw()}
+function pick(i,on){if(on)picked.add(i);else picked.delete(i);draw()}
+function draw(){
+ const search=$('query').value.toLowerCase(),all=state.rows.concat(state.missing),match=r=>[r.n,r.h,r.club].join(' ').toLowerCase().includes(search);
+ $('preview').textContent='Forhåndsvis '+picked.size+' valgte';
+ if(filter==='Hold'){
+ const teams=[...new Set(all.map(r=>r.h).filter(Boolean))].sort((a,b)=>number(a)-number(b)||a.localeCompare(b,'da'));
+ $('body').innerHTML=block('Holdkontrol · inklusive kladder',['Hold','Registreret','Mangler til tre','Skytter uden resultat'],teams.filter(h=>all.some(r=>r.h===h&&match(r))).map(h=>[esc(h),number(h),Math.max(0,3-number(h)),state.missing.filter(r=>r.h===h).map(r=>esc(r.n)).join(', ')||'–']));return}
+ const a=all.filter(r=>match(r)&&(filter==='Mangler'?!r.id:filter==='Kladder'?r.id&&!r.ok:r.ok));
+ $('body').innerHTML=block(filter+' · '+a.length,['Valg','Skytte','Hold · inkl. kladder','Serier','Point','Handling'],a.map(r=>{
+ let i=all.indexOf(r);return [r.id&&!r.ok?'<input type="checkbox" aria-label="Vælg række" onchange="pick('+r.id+',this.checked)" '+(picked.has(r.id)?'checked':'')+'>':'–',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' registreret · '+(r.ind===false?'kun hold':esc(r.role||'og individuel'))+'</small>':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–','<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>')]}))||'<section>Ingen rækker i dette udvalg.</section>'
+}
+function change(i,z=false){
+ current=state.rows.concat(state.missing)[i];let r=current;
+ $('who').textContent=r.n;$('info').textContent=(r.h||'Individuel')+(r.ok?' · Ændringen bliver offentlig straks.':' · Gemmes uden publicering.');
+ $('ser').innerHTML=(r.v||Array(6).fill(z?0:'')).map((n,j)=>'<label>S'+(j+1)+'<br><input type="number" required min="0" max="100" value="'+(j>=r.len?0:n)+'" '+(j>=r.len?'readonly':'')+'></label>').join('');
+ $('countLabel').hidden=!!r.id||!r.h;$('countLabel').style.display=r.id||!r.h?'none':'inline-block';$('asTeam').checked=!!r.h;$('why').value=z?'Nulskydning':'';$('save').textContent=r.ok?'Ret offentligt resultat':'Gem kladde';$('err').textContent='';$('edit').showModal()
+}
+$('editForm').onsubmit=e=>{e.preventDefault();let r=current;if(r.ok&&!confirm('Ret det offentliggjorte resultat med det samme?'))return;
+ run(async()=>{await rpc({action:'save',rev:state.rev,id:r.id,sk:r.sk,hid:$('asTeam').checked?r.hid:null,v:[...$('ser').querySelectorAll('input')].map(i=>+i.value),reason:$('why').value,official:r.ok?'yes':'no'});$('edit').close();await loadRows()})};
+async function preview(){
+ const selected=ids();data=await rpc({action:'preview',ids:selected,rev:state.rev});proof=JSON.stringify(selected);
+ $('controls').innerHTML='<button onclick="list()">← Til administration</button> <button class="on" onclick="publish()" '+(!selected.length?'disabled':'')+'>Godkend og offentliggør '+selected.length+' rækker</button>';
+ $('banner').textContent='KLADDE · '+selected.length+' valgte · '+state.missing.length+' uden resultat · '+(state.rows.filter(r=>!r.ok).length-selected.length)+' fravalgte kladder. Mikael Green er ikke med. Kontrollér alle faner før publicering.';view='Alle';report();window.scrollTo(0,0)
+}
+function publish(){
+ if(proof!==JSON.stringify(ids())){msg('Hent en ny forhåndsvisning');return}
+ if(prompt('Dette offentliggør '+picked.size+' valgte resultater på ALLE officielle resultatvisninger, også ved ufuldstændige hold. Skriv UDGIV for at fortsætte.')!=='UDGIV')return;
+ run(async()=>{let n=await rpc({action:'publish',rev:state.rev,ids:ids(),confirm:'UDGIV'});await loadRows();alert(n+' rækker udgivet. Livevisningen henter inden for ét minut.')})
+}
+async function logout(){try{await request('auth/v1/logout',{},true)}catch{}location.replace(location.pathname)}
+if(location.hash)history.replaceState(null,'',location.pathname);login();
+</script>
