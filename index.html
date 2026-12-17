@@ -1,5 +1,11 @@
 <!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>(() => {
   const params = new URLSearchParams(location.hash.slice(1));
+  const clubKey=params.get('f') || new URLSearchParams(location.search).get('f');
+  if (clubKey) {
+    history.replaceState(null, '', location.pathname);
+    location.replace('./forening.html#f='+encodeURIComponent(clubKey));
+    return;
+  }
   if (params.get('type') !== 'signup') return;
   // Routing only. The admin page requires a fresh login and server-side authorization.
   try {
