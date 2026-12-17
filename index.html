@@ -1,4 +1,14 @@
-<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Team Pistol | Atletstatistik</title><link rel="stylesheet" href="style.css"></head><body>
+<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><script>(() => {
+  const params = new URLSearchParams(location.hash.slice(1));
+  if (params.get('type') !== 'signup') return;
+  // Routing only. The admin page requires a fresh login and server-side authorization.
+  try {
+    const part = params.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    if (JSON.parse(atob(part)).iss !== 'https://woowctivebukuxuchxkr.supabase.co/auth/v1') return;
+    history.replaceState(null, '', location.pathname);
+    location.replace('./runde3-admin.html');
+  } catch { /* Leave unrelated callbacks alone. */ }
+})();</script><title>Team Pistol | Atletstatistik</title><link rel="stylesheet" href="style.css"></head><body>
 <header><div class="brand">TEAM <b>PISTOL</b></div><div id="account" hidden><span id="emailLabel"></span><button id="logout" class="ghost" type="button">Log ud</button></div></header>
 <main><section id="setup" class="card" hidden><h1>Opsætning mangler</h1><p>Indsæt Supabase URL og publishable key i <code>config.js</code>.</p></section>
 <section id="login" class="card login" hidden><div class="eyebrow">ATLETSTATISTIK · 10 M</div><h1>Velkommen til Team Pistol</h1><form id="loginForm"><label>E-mail<input id="email" type="email" autocomplete="username" required></label><label>Adgangskode<input id="password" type="password" autocomplete="current-password" required></label><button type="submit">Log ind</button></form><p class="error" id="loginError" role="alert"></p><button id="forgotLink" type="button" class="back">Glemt adgangskode?</button></section>
