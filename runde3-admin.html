@@ -2,6 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;color:#142d40;background:#f0f4f6;font:16px/1.45 system-ui}header{background:#102e42;color:white;padding:22px max(4%,(100% - 1220px)/2);border-bottom:5px solid #21b698}header b{letter-spacing:.13em;font-size:13px}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}main{max-width:1260px;padding:18px;margin:auto}section,dialog{border:none;background:white;border-radius:12px;padding:18px;overflow:auto;margin:15px 0}dialog{margin:auto;max-width:min(550px,96%)}dialog::backdrop{background:#102e4290}button,input,select,a{font:inherit;padding:9px 13px;border:1px solid #b8cbd1;border-radius:7px;background:white;color:#183748;margin:3px;max-width:100%}button,a{cursor:pointer;display:inline-block;text-decoration:none;font-weight:600}button:hover,.on{background:#086c62;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid #dee7ea;text-align:left}th{background:#e8f2f3}td:last-child{font-weight:bold}h2{font-size:20px;margin:6px 0 12px}small{display:block;color:#456174}#msg{color:#953d12;font-weight:bold}#stamp{color:#8ef0d2}#ser input{width:70px;padding:6px}label{display:inline-block}summary{cursor:pointer}nav{margin:8px 0}#banner{font-weight:bold;color:#963800}tr{break-inside:avoid}h2{break-after:avoid}
 @media print{body,header{background:white;color:black}nav,button,a,input,select,dialog,#msg,.hideprint{display:none!important}main,section,header{padding:0;overflow:visible}#stamp{color:#222}td,th{padding:3px;font-size:10pt}thead{display:table-header-group}h1{font-size:18pt}#banner{color:black}section{border-radius:0}}
+input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-align:middle}input.entry:disabled{cursor:default}#savedFlag{font-weight:600;color:#086c62}td:has(.entry){text-align:center}
 </style>
 <header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>10 m luftpistol · Runde 3</h1><div id="stamp"></div></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
@@ -44,6 +45,28 @@ if(!admin){live();setInterval(live,60000)}
 <script>
 let clubId=null;
 function openClub(id){clubId=id;list()}
+function participationBox(r,t,field){
+ if(!r)return '–';
+ const other=state.rows.find(x=>x.sk===r.sk&&x.id!==r.id&&(field==='team'?x.h:x.ind));
+ const checked=field==='team'?r.team:r.ind;
+ const label=field==='team'?'Hold':'Individuelt';
+ const reason=field==='team'&&!t?'Vælg på holdkortet':!checked&&other?'Brug den separate række først':'';
+ return '<input class="entry" type="checkbox" aria-label="'+label+' for '+esc(r.n).replaceAll('"','&quot;')+'" title="'+(reason||label)+'" '+(checked?'checked ':'')+(reason?'disabled ':'')+'onchange="setParticipation(this,'+r.id+',&quot;'+field+'&quot;,'+(t?.id||'null')+')">'
+}
+async function setParticipation(box,id,field,hid){
+ const r=state.rows.find(x=>x.id===id),value=box.checked;
+ box.checked=!value;
+ if(!r||working)return;
+ const team=field==='team'?value:r.team,ind=field==='ind'?value:r.ind;
+ const info=r.n+' · '+disc+' · Runde '+rn+' · '+(team?'Hold':'')+(team&&ind?' og ':'')+(ind?'Individuelt':'');
+ if((r.public||r.ok||(!team&&!ind))&&!confirm(info+(!team&&!ind?'Resultatet vil ikke tælle nogen steder.':'')+(r.public?' Rettelsen bliver offentlig med det samme.':r.ok?' Resultatet forbliver låst.':'')+' Gem ændringen?'))return;
+ const query=$('query').value,y=window.scrollY,main=document.querySelector('main');
+ main.inert=true;
+ try{await run(async()=>{
+  await rpc({action:'participation',id,team,ind,hid:hid||r.hid,rev:state.rev,official:r.public?'yes':'no'});
+  await loadRows();$('query').value=query;draw();$('savedFlag').textContent='Gemt · '+r.n;window.scrollTo(0,y);
+ })}finally{main.inert=false}
+}
 function drawClubs(){
  const q=$('query').value.trim().toLowerCase(),has=(...x)=>x.join(' ').toLowerCase().includes(q);
  const c=state.clubs.find(c=>c.id===clubId),all=state.rows.concat(state.missing);
@@ -57,24 +80,24 @@ function drawClubs(){
  }))||'<section>Ingen foreninger fundet.</section>';return}
  const a=entries(c),drafts=a.filter(r=>r.id&&!r.ok),miss=a.filter(r=>!r.id);
  $('clubnav').innerHTML='<button onclick="openClub(null)">← Alle foreninger</button><select aria-label="Skift forening" onchange="openClub(Number(this.value))">'+state.clubs.map(b=>'<option value="'+b.id+'" '+(b.id===c.id?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select><h2>'+esc(c.name)+'</h2><p>'+c.teams.length+' hold · '+miss.length+' mangler · '+drafts.length+' kladder · '+a.filter(r=>r.ok).length+' godkendt</p>';
- $('clubactions').innerHTML='<button class="on" id="clubapprove">Godkend forening ('+drafts.length+')</button><small>Alle foreningens kladder låses, også dem søgningen skjuler. Resultaterne offentliggøres først samlet.</small>';
+ $('clubactions').innerHTML='<button class="on" id="clubapprove">Godkend forening ('+drafts.length+')</button><small>Alle foreningens kladder låses, også dem søgningen skjuler. Resultaterne offentliggøres først samlet.</small><p>Markér Hold og Indiv. for hver skytte. Ændringer gemmes straks. Højst tre holdresultater tæller efter turneringens regler.</p><div id="savedFlag" role="status"></div>';
  $('clubapprove').disabled=!drafts.length;
  $('clubapprove').onclick=()=>approve({club:c.id},c.name,drafts.length);
  const headings=['Skytte','Status','S1','S2','S3','S4','S5','S6','Total','Hold','Indiv.','Handling'];
  function line(p,t,m){
- const records=a.filter(r=>r.sk===p.sk),r=records.find(r=>r.id&&(t?r.h===t.name:!r.h)),other=records.find(x=>x.h&&x.id),missing=records.find(x=>!x.id),row=r||missing;
+ const records=a.filter(r=>r.sk===p.sk),other=records.find(x=>x.h&&x.id),r=records.find(r=>r.id&&(t?r.h===t.name:!r.h))||(t&&!other&&records.find(x=>x.id&&!x.h&&!x.v.slice(t.len).some(Boolean))),missing=records.find(x=>!x.id),row=r||missing;
  const n=t?t.len:p.len,role=m?m.role:'Individuel';
  let status=r?(r.public?'Offentlig':r.ok?'Låst':'Kladde'):t&&other?'På '+esc(other.h):missing?(m?.role==='Reserve'?'Reserve':'Mangler'):records.length?'Se anden række':'Ingen række';
  const args=row?all.indexOf(row):null,btn=row&&(r||!state.released)?'<button onclick="change('+args+',false,'+(t?t.id:'-1')+')">'+(r?'Ret':'Indtast')+'</button>'+(missing?'<button onclick="change('+args+',true,'+(t?t.id:'-1')+')">Nul</button>':''):'–';
- return [esc(p.name)+'<small>'+esc(role)+' · '+esc(p.class)+'</small>',status,...Array.from({length:6},(_,i)=>i<n?esc(r?.v[i]):''),r?'<b>'+total(r)+'</b>':'–',r?(r.h?'Ja':'Nej'):'–',r?(r.ind?'Ja':'Nej'):'–',btn+approveBtn(r)]
+ return [esc(p.name)+'<small>'+esc(role)+' · '+esc(p.class)+'</small>',status,...Array.from({length:6},(_,i)=>i<n?esc(r?.v?.[i]):''),r?'<b>'+total(r)+'</b>':'–',participationBox(r,t,'team'),participationBox(r,t,'ind'),btn+approveBtn(r)]
  }
  let html='';
  for(const t of c.teams){
  const members=t.members.map(m=>[c.people.find(p=>p.sk===m.sk),m]).filter(([p])=>p&&has(p.name,t.name,c.name));
  const n=number(t.name);
- html+=block(t.name+' · '+t.division+' · '+t.len+' serier · '+n+' registreret'+(n<3?' · mangler '+(3-n):' · komplet'),headings,members.map(([p,m])=>line(p,t,m)))
+ html+=block(t.name+' · '+t.division+' · '+t.len+' serier · '+n+' markeret til hold'+(n<3?' · mangler '+(3-n):n>3?' · højst 3 tæller':' · komplet'),headings,members.map(([p,m])=>line(p,t,m)))
  }
- let individual=c.people.filter(p=>{const ts=c.teams.filter(t=>t.members.some(m=>m.sk===p.sk));return has(p.name,c.name,'individuel')&&(!ts.length||ts.some(t=>t.len!==p.len)||a.some(r=>r.sk===p.sk&&r.id&&!r.h))});
+ let individual=c.people.filter(p=>{const ts=c.teams.filter(t=>t.members.some(m=>m.sk===p.sk));return has(p.name,c.name,'individuel')&&(!ts.length||(ts.some(t=>t.len!==p.len)&&!a.some(r=>r.sk===p.sk&&r.id&&!r.h))||a.some(r=>r.sk===p.sk&&r.id&&!r.h&&(a.some(b=>b.sk===p.sk&&b.id&&b.h)||!ts.some(t=>!r.v.slice(t.len).some(Boolean)))))});
  html+=block('Individuelle indberetninger',headings,individual.map(p=>line(p,null,null)));
  $('body').innerHTML=html||'<section>Ingen skytter i dette udvalg.</section>'
 }
@@ -98,16 +121,16 @@ async function loadRows(round=rn,discipline=disc){
 function list(){
  $('banner').textContent='';$('nav').innerHTML='';$('controls').innerHTML='<nav>'+['Mangler','Kladder','Godkendte','Hold','Foreninger'].map(f=>'<button class="'+(filter===f?'on':'')+'" onclick="filter=this.textContent;clubId=null;list()">'+f+'</button>').join('')+(filter==='Foreninger'?'</nav><div id="clubnav"></div><input id="query" placeholder="Søg forening, hold, skytte" oninput="draw()"><div id="clubactions"></div>':' <input id="query" placeholder="Søg forening, hold, skytte" oninput="draw()"></nav><small>Godkendelse låser skyttens resultater for foreningen. Kun Offentliggør runde gør dem synlige for alle.</small>');draw()
 }
-const number=h=>new Set(state.rows.filter(r=>r.h===h).map(r=>r.sk)).size;
+const number=h=>new Set(state.rows.filter(r=>r.h===h&&r.team).map(r=>r.sk)).size;
 function draw(){
  if(filter==='Foreninger')return drawClubs()
  const search=$('query').value.toLowerCase(),all=state.rows.concat(state.missing),match=r=>[r.n,r.h,r.club].join(' ').toLowerCase().includes(search);
  if(filter==='Hold'){
  const teams=[...new Set(all.map(r=>r.h).filter(Boolean))].sort((a,b)=>number(a)-number(b)||a.localeCompare(b,'da'));
- $('body').innerHTML=block('Holdkontrol · inklusive kladder',['Hold','Registreret','Mangler til tre','Skytter uden resultat'],teams.filter(h=>all.some(r=>r.h===h&&match(r))).map(h=>[esc(h),number(h),Math.max(0,3-number(h)),state.missing.filter(r=>r.h===h).map(r=>esc(r.n)).join(', ')||'–']));return}
+ $('body').innerHTML=block('Holdkontrol · inklusive kladder',['Hold','Markeret til hold','Mangler til tre','Skytter uden resultat'],teams.filter(h=>all.some(r=>r.h===h&&match(r))).map(h=>[esc(h),number(h),Math.max(0,3-number(h)),state.missing.filter(r=>r.h===h).map(r=>esc(r.n)).join(', ')||'–']));return}
  const a=all.filter(r=>match(r)&&(filter==='Mangler'?!r.id:filter==='Kladder'?r.id&&!r.ok:r.ok));
  $('body').innerHTML=block(filter+' · '+a.length,['Status','Skytte','Hold · inkl. kladder','Serier','Point','Handling'],a.map(r=>{
- let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' registreret · '+(r.ind===false?'kun hold':esc(r.role||'og individuel'))+'</small>':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',state.released&&!r.id?'–':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>')]}))||'<section>Ingen rækker i dette udvalg.</section>'
+ let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' markeret til hold · '+(!r.id?esc(r.role):r.team?(r.ind?'hold og individuel':'kun hold'):r.ind?'kun individuel':'tæller ikke')+'</small>':r.id&&!r.ind?'Tæller ikke':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',state.released&&!r.id?'–':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>')]}))||'<section>Ingen rækker i dette udvalg.</section>'
 }
 function change(i,z=false,hid=null){
  current=state.rows.concat(state.missing)[i];if(hid===-1&&!current.id){const p=state.clubs.flatMap(c=>c.people).find(p=>p.sk===current.sk);current={...current,hid:null,h:null,len:p.len}}else if(hid!=null&&!current.id){let t=state.clubs.flatMap(c=>c.teams).find(t=>t.id===hid);current={...current,hid,h:t.name,len:t.len}}let r=current;
