@@ -39,6 +39,15 @@
   .besked { padding:12px; border-radius:6px; background:#fdecea; color:#7a1712; }
   .skjult { display:none; }
   @media print { header, .raekke, .faner, details > summary { display:none; } details { display:block; } .kort { border:0; } }
+  .holdkort { margin: 8px 0 12px; }
+  .holdnavn { display:flex; justify-content:space-between; gap:8px; background:#e9f2f9; padding:6px 8px; }
+  .serietabel { width:100%; table-layout:fixed; font-variant-numeric:tabular-nums; }
+  .serietabel :is(th,td) { text-align:right; padding:4px 3px; white-space:nowrap; }
+  .serietabel tr > :first-child { width:40%; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+  .serietabel tbody th { font-weight:normal; }
+  .serietabel small { display:block; }
+  .serietabel tfoot { border-top:2px solid #688b60; font-weight:bold; }
+  @media(max-width:540px) { .serietabel { font-size:.75rem; } .serietabel :is(th,td) { padding:4px 2px; } }
 </style>
 <style>
 header .header-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
@@ -126,10 +135,18 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
     }).join("");
   }
 
-  function skytter(hold, runde) {
-    const t = data.taellere.filter((x) => x.disciplin === disc && x.hold === hold && x.runde === runde);
-    if (!t.length) return "";
-    return `<div class="lille">${t.map((x) => `${esc(x.skytte)}${x.reserve ? " (reserve)" : ""}: ${esc(x.serier.join("-"))} = <b>${x.total}</b>`).join(" · ")}</div>`;
+  function holdtabel(hold, runde) {
+    const skytter = data.taellere.filter(x => x.disciplin === disc && x.hold === hold.hold && x.runde === runde);
+    const antal = Math.max(0, ...skytter.map(x => x.serier.length));
+    const point = hold.point == null ? "" : `<span>${esc(hold.point)} p</span>`;
+    return `<div class="holdkort">
+      <div class="holdnavn"><strong>${esc(hold.hold)}</strong>${point}</div>
+      ${skytter.length ? `<table class="serietabel" aria-label="Tællende skytter for ${esc(hold.hold)}">
+        <thead><tr><th scope="col">Skytte</th>${Array.from({ length: antal }, (_, i) => `<th scope="col">S${i + 1}</th>`).join("")}<th scope="col">Sum</th></tr></thead>
+        <tbody>${skytter.map(x => `<tr><th scope="row">${esc(x.skytte)}${x.reserve ? "<small>Reserve</small>" : ""}</th>${Array.from({ length: antal }, (_, i) => `<td>${esc(x.serier[i] ?? "–")}</td>`).join("")}<td><strong>${esc(x.total)}</strong></td></tr>`).join("")}</tbody>
+        <tfoot><tr><th scope="row" colspan="${antal + 1}">Holdsum</th><td>${esc(hold.score ?? "–")}</td></tr></tfoot>
+      </table>` : `<div class="holdnavn"><span>Holdsum</span><strong>${esc(hold.score ?? "–")}</strong></div>`}
+    </div>`;
   }
 
   function tegnKampe(dv) {
@@ -142,8 +159,7 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
         if (!hold.some((x) => match(x.hold))) return "";
         const st = hold[0].status;
         return `<div class="pulje"><div class="pulje-titel">${esc(p)}<span class="status ${st === "Afgjort" ? "s-ok" : "s-afv"}">${esc(st)}</span></div>
-          <table><tbody>${hold.map((x) => `<tr><td>${esc(x.hold)}${skytter(x.hold, rn)}</td>
-            <td class="tal">${x.score == null ? "–" : x.score}</td><td class="tal">${x.point == null ? "" : x.point + " p"}</td></tr>`).join("")}</tbody></table></div>`;
+          ${hold.map(x => holdtabel(x, rn)).join("")}</div>`;
       }).join("")}</div>`;
     }).join("")}</details>`;
   }
@@ -152,9 +168,8 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
     const hs = data.holdscorer.filter((x) => x.disciplin === disc && x.division === dv);
     const runder = [...new Set(hs.map((x) => x.runde))].sort((a, b) => a - b);
     return `<details><summary>Holdscorer pr. runde og tællende skytter</summary>${runder.map((rn) =>
-      `<div class="runde"><h3>Runde ${rn}</h3><table><tbody>${hs.filter((x) => x.runde === rn && match(x.hold))
-        .sort((a, b) => b.score - a.score).map((x) => `<tr><td>${esc(x.hold)}${skytter(x.hold, rn)}</td><td class="tal"><b>${x.score}</b></td></tr>`).join("")}
-      </tbody></table></div>`).join("")}</details>`;
+      `<div class="runde"><h3>Runde ${rn}</h3>${hs.filter((x) => x.runde === rn && match(x.hold))
+        .sort((a, b) => b.score - a.score).map(x => holdtabel(x, rn)).join("")}</div>`).join("")}</details>`;
   }
 
   function tegnIndiv() {
