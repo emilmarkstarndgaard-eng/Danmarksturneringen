@@ -7,7 +7,12 @@
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
 <script src="config.js"></script><script>
 'use strict';
-const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),admin=location.pathname.endsWith('/runde3-admin.html'),air=x=>x.disciplin==='10m Luft',r3=x=>air(x)&&x.runde===3;
+const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),admin=location.pathname.endsWith('/runde3-admin.html'),air=x=>x.disciplin===disc,r3=x=>air(x)&&x.runde===rn;
+const disciplines=['10m Luft','15m Standard','15m Fri','15m Grov'],params=new URLSearchParams(location.search);
+let rn=Number(params.get('runde'))||3,disc=disciplines.includes(params.get('disciplin'))?params.get('disciplin'):'10m Luft';
+if(!Number.isInteger(rn)||rn<1||rn>7)rn=3;
+function title(){document.title='Danmarksturneringen · '+disc+' · Runde '+rn;document.querySelector('h1').textContent=disc+' · Runde '+rn}
+title();
 let token='',data,view='Alle',working=false,updated='',rotate=null;
 function msg(t){$('msg').textContent=t}
 async function request(path,b,priv=false){
@@ -21,14 +26,14 @@ function report(){
  const d=data,keep=x=>view==='Alle'||x===view,groups=(a,k,fn)=>[...new Set(a.map(x=>x[k]))].map(g=>fn(g,a.filter(x=>x[k]===g))).join('');
  let html='';
  const list=d.individuel.filter(air),teams=d.stilling.filter(air),sc=d.holdscorer.filter(r3),matches=d.kampe.filter(r3);
- const ready=list.some(x=>x.runder[2]!=null)||sc.some(x=>x.score>0);
+ const ready=list.some(x=>x.runder[rn-1]!=null)||sc.length>0;
  $('nav').innerHTML=['Alle','Hold','Kampe','Individuelt'].map(t=>'<button class="'+(t===view?'on':'')+'" onclick="view=this.textContent;report()">'+t+'</button>').join('')+' <button onclick="window.print()">Udskriv / PDF</button> <a href="resultater.html">Sæsonoversigt</a>'+(admin?'':' <button onclick="screenMode()">Skærmvisning</button>');
- if(!ready){$('body').innerHTML='<section><h2>Afventer offentliggørelse</h2>Runde 3 vises her, når resultaterne er godkendt.</section>';return}
- if(keep('Hold'))html+=groups(teams,'division',(g,rs)=>block('Holdstilling · '+g,['Pl.','Hold','R3','Point','Kampe','Samlet'],rs.map(x=>[esc(x.placering),esc(x.hold),esc(sc.find(s=>s.hold===x.hold)?.score),x.med_point?esc(x.point):'–',x.med_point?esc(x.kampe):'–',esc(x.score)])));
+ if(!ready){$('body').innerHTML='<section><h2>Afventer offentliggørelse</h2>Runden vises her, når resultaterne er godkendt.</section>';return}
+ if(keep('Hold'))html+=groups(teams,'division',(g,rs)=>block('Holdstilling · '+g,['Pl.','Hold','R'+rn,'Point','Kampe','Samlet'],rs.map(x=>[esc(x.placering),esc(x.hold),esc(sc.find(s=>s.hold===x.hold)?.score),x.med_point?esc(x.point):'–',x.med_point?esc(x.kampe):'–',esc(x.score)])));
  if(keep('Kampe'))html+=groups([...new Set([...matches,...sc].map(x=>x.division))].map(division=>({division})),'division',g=>{
  let a=matches.filter(x=>x.division===g);if(!a.length)a=sc.filter(x=>x.division===g);
- return block('Runde 3 · '+g,['Pulje','Hold og tællende skytter','Status','Point','Score'],a.map(x=>[esc(x.pulje),esc(x.hold)+d.taellere.filter(t=>r3(t)&&t.hold===x.hold).map(t=>'<small>'+esc(t.skytte)+(t.reserve?' (reserve)':'')+' · '+esc(t.serier.join(' – '))+' = '+esc(t.total)+'</small>').join(''),esc(x.status),esc(x.point),esc(x.score)]))});
- if(keep('Individuelt'))html+=groups(list,'klasse',(g,rs)=>block('Individuel stilling · '+g,['Pl.','Skytte','Forening','R1','R2','R3','Samlet'],rs.map(x=>[esc(x.placering),esc(x.navn),esc(x.forening),...x.runder.slice(0,3).map(esc),esc(x.total)])));
+ return block('Runde '+rn+' · '+g,['Pulje','Hold og tællende skytter','Status','Point','Score'],a.map(x=>[esc(x.pulje),esc(x.hold)+d.taellere.filter(t=>r3(t)&&t.hold===x.hold).map(t=>'<small>'+esc(t.skytte)+(t.reserve?' (reserve)':'')+' · '+esc(t.serier.join(' – '))+' = '+esc(t.total)+'</small>').join(''),esc(x.status),esc(x.point),esc(x.score)]))});
+ if(keep('Individuelt'))html+=groups(list,'klasse',(g,rs)=>block('Individuel stilling · '+g,['Pl.','Skytte','Forening',...Array.from({length:rn},(_,i)=>'R'+(i+1)),'Samlet'],rs.map(x=>[esc(x.placering),esc(x.navn),esc(x.forening),...x.runder.slice(0,rn).map(esc),esc(x.total)])));
  $('body').innerHTML=html||'<section>Ingen resultater i denne visning.</section>'
 }
 function screenMode(){window.scrollTo(0,0);if(rotate){clearInterval(rotate);rotate=null;document.exitFullscreen?.().catch(()=>{});return}document.documentElement.requestFullscreen?.().catch(()=>{});rotate=setInterval(()=>{if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)window.scrollTo(0,0);else window.scrollBy(0,1)},45)}
