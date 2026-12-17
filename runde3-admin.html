@@ -52,7 +52,21 @@ function drawClubs(){
  }))||'<section>Ingen foreninger fundet.</section>';return}
  const a=entries(c),drafts=a.filter(r=>r.id&&!r.ok),miss=a.filter(r=>!r.id);
  $('clubnav').innerHTML='<button onclick="openClub(null)">← Alle foreninger</button><select aria-label="Skift forening" onchange="openClub(Number(this.value))">'+state.clubs.map(b=>'<option value="'+b.id+'" '+(b.id===c.id?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select><h2>'+esc(c.name)+'</h2><p>'+c.teams.length+' hold · '+miss.length+' mangler · '+drafts.length+' kladder · '+a.filter(r=>r.ok).length+' godkendt</p>';
- $('clubactions').innerHTML='<button class="on" id="clubpreview">Forhåndsvis kun foreningens '+drafts.length+' kladder</button><small>Erstatter tidligere valg. Allerede godkendte resultater indgår altid. Ingen nye resultater offentliggøres ved forhåndsvisning.</small>';
+ $('clubactions').innerHTML='<button class="on" id="clubpublish">'+(drafts.length?'Godkend og offentliggør alle ('+drafts.length+')':'Ingen kladder at godkende')+'</button><button id="clubpreview">Forhåndsvis kladder</button><small>Godkendelse omfatter hele foreningen, også rækker skjult af søgningen. Manglende resultater forbliver åbne.</small>';
+ $('clubpublish').disabled=!drafts.length;
+ $('clubpublish').onclick=()=>{
+   if(working||!drafts.length||clubId!==c.id)return;
+   const pending=drafts.map(r=>r.id),rev=state.rev;
+   const incomplete=c.teams.filter(t=>number(t.name)<3).map(t=>t.name);
+   const detail=incomplete.length?'\nHold med færre end tre registrerede resultater: '+incomplete.join(', '):'';
+   if(!confirm(c.name+' · 10 m · Runde 3\n\nGodkend og offentliggør alle '+pending.length+' kladder nu?\n'+miss.length+' manglende resultater forbliver åbne.'+detail+'\n\nIngen andre foreningers kladder godkendes.'))return;
+   return run(async()=>{
+     const n=await rpc({action:'publish',rev,ids:pending,confirm:'UDGIV'});
+     $('clubpublish').disabled=true;
+     alert(c.name+' · '+n+' resultatrækker offentliggjort. Livevisningen opdateres inden for ét minut.');
+     await loadRows()
+   })
+ };
  $('clubpreview').disabled=!drafts.length;$('clubpreview').onclick=()=>run(async()=>{picked=new Set(drafts.map(r=>r.id));await preview()});
  const headings=['Skytte','Status','S1','S2','S3','S4','S5','S6','Total','Hold','Indiv.','Handling'];
  function line(p,t,m){
