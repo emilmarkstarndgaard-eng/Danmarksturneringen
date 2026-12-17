@@ -48,27 +48,6 @@
   .serietabel small { display:block; }
   .serietabel tfoot { border-top:2px solid #688b60; font-weight:bold; }
   @media(max-width:540px) { .serietabel { font-size:.75rem; } .serietabel :is(th,td) { padding:4px 2px; } }
-  #pdfArk { display:none; }
-  #pdfValg { max-width:min(36rem, 94vw); border:1px solid #aeb9ca; border-radius:12px; }
-  #pdfValg label { display:block; margin-block:10px; }
-  #pdfValg::backdrop { background:#15233899; }
-  @page { size:A4; margin:12mm; }
-  @media print {
-    body { background:white; }
-    body > :not(#pdfArk) { display:none !important; }
-    #pdfArk { display:block; color:#151f2b; font-size:9pt; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
-    #pdfArk .rapport + .rapport { break-before:page; }
-    #pdfArk .pdfhoved { display:block; background:white; color:#1f3864; padding:0 0 4mm; margin-bottom:4mm; border-bottom:2px solid #1f3864; }
-    #pdfArk .pdfhoved img { width:52mm; height:auto; display:block; margin-bottom:3mm; }
-    #pdfArk .kort { border:none; padding:0; overflow:visible; margin:0 0 4mm; }
-    #pdfArk .pulje { break-inside:avoid; }
-    #pdfArk h1, #pdfArk h2, #pdfArk h3 { break-after:avoid; }
-    #pdfArk table { width:100%; }
-    #pdfArk th, #pdfArk td { padding:2px 4px; }
-    #pdfArk tr { break-inside:avoid; }
-    #pdfArk thead { display:table-header-group; }
-    #pdfArk summary { display:none; }
-  }
 </style>
 <style>
 header .header-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
@@ -78,7 +57,7 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
 @media(max-width:640px){header .nav-button{width:100%}}
 </style></head>
 <body>
-<header><div class="header-inner"><div><h1>Danmarksturneringen – resultater</h1><p id="undertitel">Indlæser …</p></div><nav><button id="pdfKnap" type="button" class="nav-button" disabled>Udskriv / Gem PDF</button> <a class="nav-button" href="rangliste.html">10m Rangliste ↗</a></nav></div></header>
+<header><div class="header-inner"><div><h1>Danmarksturneringen – resultater</h1><p id="undertitel">Indlæser …</p></div><nav><a class="nav-button" href="rangliste.html">10m Rangliste ↗</a></nav></div></header>
 <main>
   <div id="besked" class="besked skjult"></div>
   <div class="raekke">
@@ -93,22 +72,6 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
   <div id="indhold"></div>
   <p class="lille">Kun godkendte resultater vises. Holdscore = summen af holdets 3 bedste skytter i runden.</p>
 </main>
-<dialog id="pdfValg">
-<form method="dialog">
-  <h2>Resultatlister som PDF</h2>
-  <p>Udskriften bruger den valgte sæson og de offentliggjorte resultater.</p>
-  <label>Disciplin <select id="pdfDisciplin"></select></label>
-  <label>Indhold <select id="pdfIndhold">
-    <option value="alle">Alle rapporter</option>
-    <option value="individuel">Individuel stilling</option>
-    <option value="hold">Holdstilling</option>
-    <option value="kampe">Divisions- og kampoversigt</option>
-  </select></label>
-  <p><button value="luk">Annuller</button> <button id="pdfPrint" type="button">Åbn udskrift</button></p>
-  <p id="pdfStatus" role="status"></p>
-</form>
-</dialog>
-<div id="pdfArk"></div>
 <script src="config.js"></script>
 <script>
 (function () {
@@ -144,13 +107,10 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
     if (!data.discipliner.includes(disc)) disc = data.discipliner[0] || null;
     $("discFaner").innerHTML = data.discipliner.map((d) =>
       `<button data-disc="${esc(d)}" class="${d === disc ? "valgt" : ""}">${esc(d)}</button>`).join("");
-    $("pdfKnap").disabled = !data.discipliner.length;
     tegn();
   }
 
-  let udskriver = false;
   function match(...felter) {
-    if (udskriver) return true;
     const q = $("soeg").value.trim().toLowerCase();
     return !q || felter.some((f) => String(f || "").toLowerCase().includes(q));
   }
@@ -228,62 +188,6 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
     }).join("");
   }
 
-
-  function divisionsOversigt() {
-    const divisioner = [...new Set([...data.stilling, ...data.kampe, ...data.holdscorer]
-      .filter(x => x.disciplin === disc).map(x => x.division))].sort((a,b) => a.localeCompare(b,"da"));
-    return divisioner.map(dv => {
-      const hold = data.stilling.filter(x => x.disciplin === disc && x.division === dv);
-      const harKampe = data.kampe.some(x => x.disciplin === disc && x.division === dv);
-      return `<section class="kort"><h2>${esc(divNavn(dv))}</h2>
-        ${hold.length ? `<p>${hold.map(x => esc(x.hold)).join(" · ")}</p>` : ""}
-        ${harKampe ? tegnKampe(dv) : tegnRunder(dv)}</section>`;
-    }).join("");
-  }
-
-  $("pdfKnap").addEventListener("click", () => {
-    $("pdfDisciplin").replaceChildren(new Option("Alle discipliner med resultater", ""));
-    for (const d of data.discipliner) $("pdfDisciplin").add(new Option(d,d));
-    $("pdfDisciplin").value = disc || "";
-    $("pdfStatus").textContent = "";
-    $("pdfValg").showModal();
-  });
-
-  $("pdfPrint").addEventListener("click", async () => {
-    const knap = $("pdfPrint"), valgt = $("pdfDisciplin").value;
-    const type = $("pdfIndhold").value, gammelDisc = disc;
-    knap.disabled = true;
-    try {
-      udskriver = true;
-      const rapporter = [["individuel","Individuel stilling",tegnIndiv],
-        ["hold","Holdstilling",()=>tegnHold(false)],
-        ["kampe","Divisions- og kampoversigt",divisionsOversigt]];
-      $("pdfArk").innerHTML = (valgt ? [valgt] : data.discipliner).map(d => {
-        disc = d;
-        return rapporter.filter(r => type === "alle" || r[0] === type).map(([,titel,vis]) => `<article class="rapport">
-          <header class="pdfhoved"><img src="https://skytteunion.dk/img/SD_preLOGO_RV_hvidb.png" alt="Skydesport Danmark">
-          <strong>ISSF Pistol Komité · Pistolkomitéen</strong><h1>Danmarksturneringen</h1>
-          <p>${esc(data.saeson)} · ${esc(d)} · ${esc(titel)}</p></header>${vis()}</article>`).join("");
-      }).join("");
-      $("pdfArk").querySelectorAll("details").forEach(d => d.open = true);
-      disc = gammelDisc;
-      udskriver = false;
-      $("pdfStatus").textContent = "Indlæser logo …";
-      await Promise.race([
-        Promise.all([...$("pdfArk").querySelectorAll("img")].map(img => img.decode())),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Logoet svarer ikke")), 8000))
-      ]);
-      if (!$("pdfValg").open) return;
-      $("pdfValg").close();
-      window.print();
-    } catch {
-      $("pdfStatus").textContent = "Udskriften kunne ikke klargøres med logo. Prøv igen.";
-    } finally {
-      disc = gammelDisc;
-      udskriver = false;
-      knap.disabled = false;
-    }
-  });
 
   function tegn() {
     document.querySelectorAll("#discFaner button").forEach((b) => b.classList.toggle("valgt", b.dataset.disc === disc));
