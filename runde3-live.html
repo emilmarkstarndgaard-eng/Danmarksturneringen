@@ -1,0 +1,37 @@
+<!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Danmarksturneringen · 10 m · Runde 3</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#142d40;background:#f0f4f6;font:16px/1.45 system-ui}header{background:#102e42;color:white;padding:22px max(4%,(100% - 1220px)/2);border-bottom:5px solid #21b698}header b{letter-spacing:.13em;font-size:13px}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}main{max-width:1260px;padding:18px;margin:auto}section,dialog{border:none;background:white;border-radius:12px;padding:18px;overflow:auto;margin:15px 0}dialog{margin:auto;max-width:min(550px,96%)}dialog::backdrop{background:#102e4290}button,input,select,a{font:inherit;padding:9px 13px;border:1px solid #b8cbd1;border-radius:7px;background:white;color:#183748;margin:3px;max-width:100%}button,a{cursor:pointer;display:inline-block;text-decoration:none;font-weight:600}button:hover,.on{background:#086c62;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid #dee7ea;text-align:left}th{background:#e8f2f3}td:last-child{font-weight:bold}h2{font-size:20px;margin:6px 0 12px}small{display:block;color:#456174}#msg{color:#953d12;font-weight:bold}#stamp{color:#8ef0d2}#ser input{width:70px;padding:6px}label{display:inline-block}summary{cursor:pointer}nav{margin:8px 0}#banner{font-weight:bold;color:#963800}tr{break-inside:avoid}h2{break-after:avoid}
+@media print{body,header{background:white;color:black}nav,button,a,input,select,dialog,#msg,.hideprint{display:none!important}main,section,header{padding:0;overflow:visible}#stamp{color:#222}td,th{padding:3px;font-size:10pt}thead{display:table-header-group}h1{font-size:18pt}#banner{color:black}section{border-radius:0}}
+</style>
+<header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>10 m luftpistol · Runde 3</h1><div id="stamp"></div></header>
+<main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
+<script src="config.js"></script><script>
+'use strict';
+const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),admin=location.pathname.endsWith('/runde3-admin.html'),air=x=>x.disciplin==='10m Luft',r3=x=>air(x)&&x.runde===3;
+let token='',data,view='Alle',working=false,updated='',rotate=null;
+function msg(t){$('msg').textContent=t}
+async function request(path,b,priv=false){
+ const h={'Content-Type':'application/json',apikey:C.SUPABASE_KEY};if(priv)h.Authorization='Bearer '+token;
+ const r=await fetch(C.SUPABASE_URL+'/'+path,{method:'POST',headers:h,body:JSON.stringify(b),cache:'no-store',signal:AbortSignal.timeout(30000)});
+ const j=await r.json();if(!r.ok)throw Error(j.message||j.msg||j.error_description||'Prøv igen');return j
+}
+function table(head,rows){return '<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function block(title,h,rows){return rows.length?'<section><h2>'+esc(title)+'</h2>'+table(h,rows)+'</section>':''}
+function report(){
+ const d=data,keep=x=>view==='Alle'||x===view,groups=(a,k,fn)=>[...new Set(a.map(x=>x[k]))].map(g=>fn(g,a.filter(x=>x[k]===g))).join('');
+ let html='';
+ const list=d.individuel.filter(air),teams=d.stilling.filter(air),sc=d.holdscorer.filter(r3),matches=d.kampe.filter(r3);
+ const ready=list.some(x=>x.runder[2]!=null)||sc.some(x=>x.score>0);
+ $('nav').innerHTML=['Alle','Hold','Kampe','Individuelt'].map(t=>'<button class="'+(t===view?'on':'')+'" onclick="view=this.textContent;report()">'+t+'</button>').join('')+' <button onclick="window.print()">Udskriv / PDF</button> <a href="resultater.html">Sæsonoversigt</a>'+(admin?'':' <button onclick="screenMode()">Skærmvisning</button>');
+ if(!ready){$('body').innerHTML='<section><h2>Afventer offentliggørelse</h2>Runde 3 vises her, når resultaterne er godkendt.</section>';return}
+ if(keep('Hold'))html+=groups(teams,'division',(g,rs)=>block('Holdstilling · '+g,['Pl.','Hold','R3','Point','Kampe','Samlet'],rs.map(x=>[esc(x.placering),esc(x.hold),esc(sc.find(s=>s.hold===x.hold)?.score),x.med_point?esc(x.point):'–',x.med_point?esc(x.kampe):'–',esc(x.score)])));
+ if(keep('Kampe'))html+=groups([...new Set([...matches,...sc].map(x=>x.division))].map(division=>({division})),'division',g=>{
+ let a=matches.filter(x=>x.division===g);if(!a.length)a=sc.filter(x=>x.division===g);
+ return block('Runde 3 · '+g,['Pulje','Hold og tællende skytter','Status','Point','Score'],a.map(x=>[esc(x.pulje),esc(x.hold)+d.taellere.filter(t=>r3(t)&&t.hold===x.hold).map(t=>'<small>'+esc(t.skytte)+(t.reserve?' (reserve)':'')+' · '+esc(t.serier.join(' – '))+' = '+esc(t.total)+'</small>').join(''),esc(x.status),esc(x.point),esc(x.score)]))});
+ if(keep('Individuelt'))html+=groups(list,'klasse',(g,rs)=>block('Individuel stilling · '+g,['Pl.','Skytte','Forening','R1','R2','R3','Samlet'],rs.map(x=>[esc(x.placering),esc(x.navn),esc(x.forening),...x.runder.slice(0,3).map(esc),esc(x.total)])));
+ $('body').innerHTML=html||'<section>Ingen resultater i denne visning.</section>'
+}
+function screenMode(){window.scrollTo(0,0);if(rotate){clearInterval(rotate);rotate=null;document.exitFullscreen?.().catch(()=>{});return}document.documentElement.requestFullscreen?.().catch(()=>{});rotate=setInterval(()=>{if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)window.scrollTo(0,0);else window.scrollBy(0,1)},45)}
+async function live(){if(working)return;working=true;try{const d=await request('rest/v1/rpc/hent_resultater',{p_saeson:'2026/2027'});if(!data||updated!==d.opdateret){data=d;updated=d.opdateret;report()}$('stamp').textContent='Officiel livevisning · Kontrolleret '+new Date().toLocaleTimeString('da-DK')+' · Opdateres hvert minut';msg('')}catch(e){msg('Ingen forbindelse. Seneste visning kan være forældet. '+e.message)}finally{working=false}}
+if(!admin){live();setInterval(live,60000)}
+</script>
