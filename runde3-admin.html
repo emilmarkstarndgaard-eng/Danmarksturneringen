@@ -160,12 +160,11 @@ const rpc=p=>request('rest/v1/rpc/dkt3',{p:{disc,round:rn,...p}},true),total=r=>
 async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
 function login(){
  $('stamp').textContent='Turneringsadministration';
- $('panel').innerHTML='<section><h2>Administratorlogin</h2><form id="auth"><input type="email" placeholder="E-mail" autocomplete="username" required id="email"><input type="password" placeholder="Adgangskode" autocomplete="current-password" required id="pw" minlength="8">'+selectors('loginScope')+'<button class="on">Log ind</button><button value="signup">Opret konto</button></form><p>Første gang skal du vælge Opret konto, bekræfte din e-mail og derefter logge ind her. Kun den godkendte turneringskonto har adgang.</p><div id="notice"></div></section>';
+ $('panel').innerHTML='<section><h2>Administratorlogin</h2><form id="auth"><input type="email" placeholder="E-mail" autocomplete="username" required id="email"><input type="password" placeholder="Adgangskode" autocomplete="current-password" required id="pw" minlength="8"><button class="on">Log ind</button><button value="signup">Opret konto</button></form><p>Første gang skal du vælge Opret konto, bekræfte din e-mail og derefter logge ind her. Kun den godkendte turneringskonto har adgang.</p><div id="notice"></div></section>';
  $('auth').onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';run(async()=>{
- const round=Number($('loginScopeR').value),discipline=$('loginScopeD').value;
  const j=await request('auth/v1/'+(signup?'signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):'token?grant_type=password'),{email:$('email').value.trim(),password:$('pw').value});
  $('pw').value='';if(signup){$('notice').textContent='Åbn bekræftelsesmailen og vend tilbage til denne side for at logge ind. Hvis du har en konto, så log ind.';return}
- token=j.access_token;await loadRows(round,discipline)})}
+ token=j.access_token;await loadRows()})}
 }
 async function loadRows(round=rn,discipline=disc){
  const next=await rpc({action:'list',round,disc:discipline});rn=round;disc=discipline;state=next;title();history.replaceState(null,'','?'+new URLSearchParams({runde:rn,disciplin:disc}));picked.clear();proof='';
