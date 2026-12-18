@@ -15,7 +15,7 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     body.pdf-aktiv > :not(#pdfArk) { display:none !important; }
     body.pdf-aktiv #pdfArk { display:block; font:8pt/1.15 system-ui; color:#152435; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
   }
-  #pdfArk.pdf-pakke { display:block;position:fixed;left:-1200px;top:0;width:277mm;background:white;font:8pt/1.15 system-ui;color:#152435; }
+  #pdfArk.pdf-pakke { display:block;position:fixed;left:-1200px;top:0;width:277mm;background:white;font:8pt/1.15 "Tournament PDF", sans-serif;color:#152435; }
   #pdfArk.pdf-pakke .staaende { width:190mm; }
   #pdfArk.pdf-pakke .liggende { width:277mm; }
     #pdfArk .rapport + .rapport { break-before:page; }
@@ -414,40 +414,134 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
     return files;
   }
 
-  async function capturePdfPage(sheet, width, total, start, end) {
-    const svgNS = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(svgNS, "svg");
-    const scale = 4.5;
-    svg.setAttribute("width", Math.ceil(width * scale));
-    svg.setAttribute("height", Math.ceil((end - start) * scale));
-    svg.setAttribute("viewBox", `0 ${start} ${width} ${end - start}`);
-    const foreign = document.createElementNS(svgNS, "foreignObject");
-    foreign.setAttribute("width", width);
-    foreign.setAttribute("height", total);
-    const layout = document.createElement("div");
-    layout.id = "pdfArk";
-    layout.className = "pdf-pakke";
-    layout.style.cssText = "position:static;width:100%;";
-    const css = document.createElement("style");
-    css.textContent = field("pdfLayout").textContent;
-    layout.append(css, sheet.cloneNode(true));
-    foreign.append(layout);
-    svg.append(foreign);
-
-    const image = new Image();
-    image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
-    const context = canvas.getContext("2d");
-    context.fillStyle = "#fff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0);
-    return canvas;
+  let pdfFonts;
+  function loadPdfFonts() {
+    pdfFonts ??= fetch("pdf-fonts.json").then(response => {
+      if (!response.ok) throw Error("PDF-skrifttypen kunne ikke hentes.");
+      return response.json();
+    }).then(fonts => Promise.all(["regular", "bold"].map(async weight => {
+      const gzip = Uint8Array.from(atob(fonts[weight]), char => char.charCodeAt(0));
+      const stream = new Blob([gzip]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const data = await new Response(stream).arrayBuffer();
+      const face = new FontFace("Tournament PDF", data, {weight: weight === "bold" ? "700" : "400"});
+      document.fonts.add(await face.load());
+      return [weight, new Uint8Array(data)];
+    }))).catch(error => { pdfFonts = undefined; throw error; });
+    return pdfFonts;
   }
 
-  async function renderPdf(root, individualLimit) {
+  function measurePdfSheet(sheet, bounds) {
+    const box = rect => ({
+      x: rect.left - bounds.left, y: rect.top - bounds.top, w: rect.width, h: rect.height
+    });
+    const rgb = value => {
+      const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(value);
+      return match && (match[4] === undefined || Number(match[4]) > 0) ? match.slice(1, 4).map(Number) : null;
+    };
+    const elements = [...sheet.querySelectorAll("header, h1, h2, h3, section, table, tr, th, td")];
+    const blocks = elements.map(element => {
+      const css = getComputedStyle(element);
+      return {...box(element.getBoundingClientRect()), fill:rgb(css.backgroundColor),
+        radius:parseFloat(css.borderTopLeftRadius) || 0,
+        outline:rgb(css.outlineColor), outlineWidth:parseFloat(css.outlineWidth) || 0,
+        border:rgb(css.borderBottomColor), borderWidth:parseFloat(css.borderBottomWidth) || 0};
+    });
+    const lines = [];
+    const metrics = document.createElement("canvas").getContext("2d");
+    const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.data.trim()) continue;
+      const css = getComputedStyle(node.parentElement);
+      const bold = Number(css.fontWeight) >= 600;
+      const size = parseFloat(css.fontSize);
+      metrics.font = `${bold ? 700 : 400} ${size}px "Tournament PDF"`;
+      const {fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent} = metrics.measureText("Hg");
+      const addLine = (text, rect) => {
+        if (!text.trim()) return;
+        const {x,y,w,h} = box(rect);
+        lines.push({text, x, y, w, h, baseline:y + (h + ascent - descent) / 2,
+          size, bold, color:rgb(css.color) || [0,0,0]});
+      };
+      range.selectNodeContents(node);
+      const rects = range.getClientRects();
+      if (rects.length === 1) {
+        addLine(node.data, rects[0]);
+        continue;
+      }
+      let start = 0, top;
+      for (let end = 0; end < node.length; end++) {
+        range.setStart(node,end);
+        range.setEnd(node,end + 1);
+        const rect = range.getBoundingClientRect();
+        if (top !== undefined && Math.abs(rect.top - top) > 0.5) {
+          range.setStart(node,start);
+          range.setEnd(node,end);
+          addLine(node.data.slice(start,end),range.getBoundingClientRect());
+          start = end;
+        }
+        top = rect.top;
+      }
+      range.setStart(node,start);
+      range.setEnd(node,node.length);
+      addLine(node.data.slice(start),range.getBoundingClientRect());
+    }
+    const logo = sheet.querySelector(".pdfLogo");
+    const image = logo.querySelector("img");
+    const visible = logo.getBoundingClientRect(), full = image.getBoundingClientRect();
+    const crop = document.createElement("canvas");
+    const ratio = image.naturalWidth / full.width;
+    crop.width = Math.round(visible.width * ratio);
+    crop.height = Math.round(visible.height * ratio);
+    crop.getContext("2d").drawImage(image, (visible.left - full.left) * ratio, (visible.top - full.top) * ratio,
+      visible.width * ratio, visible.height * ratio, 0, 0, crop.width, crop.height);
+    return {blocks, lines, logo:{...box(visible), image:crop.toDataURL("image/png")}};
+  }
+
+  function drawPdfPage(pdf, layout, start, end, scale, marginY, width) {
+    const x = value => 10 + value * scale;
+    const y = value => marginY + (value - start) * scale;
+    const visible = block => block.y < end && block.y + block.h > start;
+    const blocks = layout.blocks.filter(visible);
+    const rectangle = (block, kind) => {
+      const radius = Math.min(block.radius, block.w / 2, block.h / 2) * scale;
+      if (radius) pdf.roundedRect(x(block.x),y(block.y),block.w*scale,block.h*scale,radius,radius,kind);
+      else pdf.rect(x(block.x),y(block.y),block.w*scale,block.h*scale,kind);
+    };
+    pdf.saveGraphicsState();
+    pdf.rect(9.8,marginY - 0.2,width + 0.4,(end-start)*scale + 0.4,null).clip().discardPath();
+    for (const block of blocks) {
+      if (block.fill) {
+        pdf.setFillColor(...block.fill);
+        rectangle(block,"F");
+      }
+    }
+    for (const block of blocks) {
+      if (block.outline && block.outlineWidth) {
+        pdf.setDrawColor(...block.outline).setLineWidth(block.outlineWidth*scale);
+        rectangle(block,"S");
+      }
+      if (block.border && block.borderWidth) {
+        pdf.setDrawColor(...block.border).setLineWidth(block.borderWidth*scale);
+        const bottom = y(block.y + block.h - block.borderWidth / 2);
+        pdf.line(x(block.x),bottom,x(block.x + block.w),bottom);
+      }
+    }
+    if (visible(layout.logo)) {
+      const {x:left,y:top,w,h,image} = layout.logo;
+      pdf.addImage(image,"PNG",x(left),y(top),w*scale,h*scale);
+    }
+    for (const line of layout.lines) {
+      if (line.baseline < start || line.baseline >= end) continue;
+      pdf.setFont("TournamentPDF",line.bold ? "bold" : "normal");
+      pdf.setFontSize(line.size * scale * 72 / 25.4);
+      pdf.setTextColor(...line.color);
+      pdf.text(line.text,x(line.x),y(line.baseline));
+    }
+    pdf.restoreGraphicsState();
+  }
+
+  async function renderPdf(root, individualLimit, fonts) {
     let pdf;
     for (const sheet of root.querySelectorAll(".rapport")) {
       const landscape = sheet.classList.contains("liggende");
@@ -456,6 +550,7 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
       const marginY = landscape ? 8 : 9;
       const height = (landscape ? 210 : 297) - 2 * marginY;
       const bounds = sheet.getBoundingClientRect();
+      const layout = measurePdfSheet(sheet, bounds);
       const nativePagePixels = Math.floor(height * bounds.width / width);
       const total = Math.ceil(bounds.height);
       const individual = sheet.querySelector(".individuelt");
@@ -486,11 +581,18 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
       const longest = Math.max(...pages.map(([start, end]) => end - start));
       const drawWidth = Math.min(width, height * bounds.width / longest);
       for (const [start, end] of pages) {
-        const canvas = await capturePdfPage(sheet, bounds.width, total, start, end);
         if (pdf) pdf.addPage("a4", orientation);
-        else pdf = new window.jspdf.jsPDF({orientation, format: "a4", unit: "mm", compress: true});
-        pdf.addImage(canvas, "PNG", 10, marginY, drawWidth, drawWidth * canvas.height / canvas.width, undefined, "FAST");
-        canvas.width = canvas.height = 0;
+        else {
+          pdf = new window.jspdf.jsPDF({orientation, format: "a4", unit: "mm", compress: true, putOnlyUsedFonts: true});
+          for (const [weight, bytes] of fonts) {
+            const filename = weight + ".ttf";
+            let binary = "";
+            for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i,i + 8192));
+            pdf.addFileToVFS(filename, btoa(binary));
+            pdf.addFont(filename, "TournamentPDF", weight === "bold" ? "bold" : "normal");
+          }
+        }
+        drawPdfPage(pdf, layout, start, end, drawWidth / bounds.width, marginY, drawWidth);
       }
     }
     return pdf.output("arraybuffer");
@@ -508,7 +610,7 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
     field("pdfZip").disabled = field("pdfPrint").disabled = true;
     field("pdfStatus").textContent = "Klargør PDF-værktøjer …";
     try {
-      await loadZipTools();
+      const [, fonts] = await Promise.all([loadZipTools(), loadPdfFonts()]);
       const zip = new window.JSZip();
       for (const [index, [name, type, discipline, division]] of files.entries()) {
         if (!field("pdfValg").open) return;
@@ -516,7 +618,7 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
         root.innerHTML = report(type, discipline, division, round);
         root.classList.add("pdf-pakke");
         await Promise.all([...root.querySelectorAll(".pdfLogo img")].map(img => img.decode()));
-        zip.file(name + ".pdf", await renderPdf(root, discipline === "10m Luft" ? 4 : 1));
+        zip.file(name + ".pdf", await renderPdf(root, discipline === "10m Luft" ? 4 : 1, fonts));
       }
       if (!field("pdfValg").open) return;
       const url = URL.createObjectURL(await zip.generateAsync({type:"blob"}));
