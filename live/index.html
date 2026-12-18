@@ -48,6 +48,7 @@
   .serietabel small { display:block; }
   .serietabel tfoot { border-top:2px solid #688b60; font-weight:bold; }
   @media(max-width:540px) { .serietabel { font-size:.75rem; } .serietabel :is(th,td) { padding:4px 2px; } }
+.runde-fold{margin:8px 0;padding:6px 10px;border:1px solid #dce2ea;border-radius:6px}.runde-fold>summary{cursor:pointer;font-weight:700;color:#1f3864}.runde-fold[open]>summary{margin-bottom:8px}
 </style>
 <style>
 header .header-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
@@ -154,13 +155,13 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
     const runder = [...new Set(k.map((x) => x.runde))].sort((a, b) => a - b);
     return `<details><summary>Kampe og tællende skytter</summary>${runder.map((rn) => {
       const pul = [...new Set(k.filter((x) => x.runde === rn).map((x) => x.pulje))];
-      return `<div class="runde"><h3>Runde ${rn}</h3>${pul.map((p) => {
+      return `<details class="runde runde-fold"><summary>Runde ${rn}</summary>${pul.map((p) => {
         const hold = k.filter((x) => x.runde === rn && x.pulje === p);
         if (!hold.some((x) => match(x.hold))) return "";
         const st = hold[0].status;
         return `<div class="pulje"><div class="pulje-titel">${esc(p)}<span class="status ${st === "Afgjort" ? "s-ok" : "s-afv"}">${esc(st)}</span></div>
           ${hold.map(x => holdtabel(x, rn)).join("")}</div>`;
-      }).join("")}</div>`;
+      }).join("")}</details>`;
     }).join("")}</details>`;
   }
 
@@ -168,8 +169,8 @@ header .nav-button:focus-visible{outline:3px solid #ffcf60;outline-offset:3px}
     const hs = data.holdscorer.filter((x) => x.disciplin === disc && x.division === dv);
     const runder = [...new Set(hs.map((x) => x.runde))].sort((a, b) => a - b);
     return `<details><summary>Holdscorer pr. runde og tællende skytter</summary>${runder.map((rn) =>
-      `<div class="runde"><h3>Runde ${rn}</h3>${hs.filter((x) => x.runde === rn && match(x.hold))
-        .sort((a, b) => b.score - a.score).map(x => holdtabel(x, rn)).join("")}</div>`).join("")}</details>`;
+      `<details class="runde runde-fold"><summary>Runde ${rn}</summary>${hs.filter((x) => x.runde === rn && match(x.hold))
+        .sort((a, b) => b.score - a.score).map(x => holdtabel(x, rn)).join("")}</details>`).join("")}</details>`;
   }
 
   function tegnIndiv() {
