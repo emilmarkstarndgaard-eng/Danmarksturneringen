@@ -8,38 +8,33 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   #pdfValg label { display:block; margin-block:10px; }
   #pdfValg::backdrop { background:#15233899; }
   
+  #pdfValg [hidden] { display:none; }
+  @page pdfStaaende { size:A4 portrait; margin:9mm 10mm; }
+  @page pdfLiggende { size:A4 landscape; margin:8mm 10mm; }
   @media print {
-    body { background:white; }
     body.pdf-aktiv > :not(#pdfArk) { display:none !important; }
-    body.pdf-aktiv #pdfArk { display:block; color:#151f2b; font-size:9pt; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    body.pdf-aktiv #pdfArk { display:block; font:8pt/1.15 system-ui; color:#152435; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
     #pdfArk .rapport + .rapport { break-before:page; }
-    #pdfArk .pdfhoved { display:block; background:white; color:#1f3864; padding:0 0 4mm; margin-bottom:4mm; border-bottom:2px solid #1f3864; }
-    #pdfArk .pdfhoved img { width:52mm; height:auto; display:block; margin-bottom:3mm; }
-    #pdfArk .kort { border:none; padding:0; overflow:visible; margin:0 0 4mm; }
-    #pdfArk .pulje { break-inside:avoid; border:1px solid #d5dde5; border-radius:4px; padding:2mm; margin-bottom:3mm; }
-    #pdfArk .pulje-titel { font-weight:600; margin-bottom:1mm; }
-    #pdfArk .holdkort + .holdkort { margin-top:2mm; }
-    #pdfArk .holdnavn, #pdfArk .serietabel thead { break-after:avoid; }
-    #pdfArk .serietabel { border-collapse:collapse; }
-    #pdfArk .serietabel thead, #pdfArk .serietabel tbody th, #pdfArk .serietabel tfoot { background:#f2f4f6; }
-    #pdfArk .serietabel tfoot { font-weight:bold; display:table-row-group; }
-    #pdfArk .status { border-radius:10px; padding:1px 5px; background:#f0f3f6; }
-    #pdfArk .s-ok { background:#e2f2e3; color:#245d34; }
-    #pdfArk h1, #pdfArk h2, #pdfArk h3 { break-after:avoid; }
-    #pdfArk table { width:100%; }
-    #pdfArk th, #pdfArk td { padding:2px 4px; }
-    #pdfArk tr { break-inside:avoid; }
+    #pdfArk .staaende { page:pdfStaaende; }
+    #pdfArk .liggende { page:pdfLiggende; }
+    #pdfArk .pdfhoved { background:white;color:#1f3864;border:0;border-bottom:1px solid #9aacc2;padding:0 0 2mm;margin:0 0 2mm; }
+    #pdfArk .pdfhoved div, #pdfArk .pdfhoved p { text-align:right; margin:0; }
+    #pdfArk .pdfhoved h1 { font-size:14pt; text-align:center; margin:0; }
+    #pdfArk .pdfhoved h2 { font-size:10pt; text-align:center; margin:1mm 0; }
+    #pdfArk .pdfgruppe { padding:0;margin:0 0 1.4mm;overflow:visible;border:0;box-shadow:none;background:white; }
+    #pdfArk h3 { font-size:8pt; margin:0; padding:0.65mm 1mm; color:#1f3864; background:#e9f1f8; break-after:avoid; }
+    #pdfArk table { width:100%;border-collapse:collapse;line-height:inherit; }
+    #pdfArk :is(th,td) { font-size:inherit;padding:0.4mm 0.8mm;border:0;border-bottom:0.2mm solid #dfe6ee;white-space:normal;text-align:right; }
+    #pdfArk :is(th,td):first-child { text-align:left; }
+    #pdfArk th { background:#f0f3f6;color:#152435; }
+    #pdfArk .holdlinje { background:#eef4f9;font-weight:700; }
+    #pdfArk .tohold { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm; }
+    #pdfArk .tohold, #pdfArk tr, #pdfArk .kampprogram section { break-inside:avoid; }
+    #pdfArk .kampprogram { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm 4mm;align-items:start; }
+    #pdfArk .individuelt :is(th,td):nth-child(2), #pdfArk .individuelt :is(th,td):nth-child(3) { text-align:left; }
     #pdfArk thead { display:table-header-group; }
-    #pdfArk summary { display:none; }
   }
-
-@media print {
-  body.pdf-aktiv #pdfArk .holdnavn {display:flex;justify-content:space-between;background:#e9f2f9;padding:5px}
-  body.pdf-aktiv #pdfArk .serietabel :is(td,th) {text-align:right}
-  body.pdf-aktiv #pdfArk .serietabel tr > :first-child {text-align:left}
-  body.pdf-aktiv #pdfArk .serietabel tfoot {border-top:2px solid #688b60}
-  body.pdf-aktiv #pdfArk .status {margin-left:8px}
-}</style>
+</style>
 <header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
 <dialog id="pdfValg">
@@ -47,14 +42,14 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   <h2>Resultatlister som PDF</h2>
   <p>Udskriften bruger sæson 2026/2027 og de offentliggjorte resultater.</p>
   <label>Disciplin <select id="pdfDisciplin"></select></label>
-  <label>Division <select id="pdfDivision"></select></label>
+  <label id="pdfDivisionValg">Division <select id="pdfDivision"></select></label>
   <label>Indhold <select id="pdfIndhold">
-    <option value="alle">Alle rapporter</option>
-    <option value="individuel">Individuel stilling</option>
+    <option value="division">Divisionsresultater med skytter</option>
     <option value="hold">Holdstilling</option>
-    <option value="kampe" selected>Divisions- og kampoversigt</option>
+    <option value="individuel">Individuel resultatliste</option>
+    <option value="program">Divisions- og kampprogram</option>
   </select></label>
-  <label id="pdfRundeValg">Runde i kampoversigten <select id="pdfRunde"></select></label>
+  <label id="pdfRundeValg">Runde <select id="pdfRunde"></select></label>
   <p><button value="luk">Annuller</button> <button id="pdfPrint" type="button">Åbn udskrift</button></p>
   <p id="pdfStatus" role="status"></p>
 </form>
@@ -233,167 +228,142 @@ function releaseDialog(){
 async function logout(){try{await request('auth/v1/logout',{},true)}catch{}location.replace(location.pathname+location.search)}
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);login();
 </script>
-<script>(()=>{const aktivDisciplin=()=>disc;
-  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
-  const divNavn = (d) => d ? (/^\d/.test(d) ? d.replace(" Division", ". division") : d) : "Uden division";
-let data,discPdf,division,pdfRunde;
-  function tegnHold(medKampe = true) {
-    const st = data.stilling.filter((s) => s.disciplin === discPdf && (!division || s.division === division) && (s.runder > 0 || s.med_point));
-    const divisioner = [...new Set(st.map((s) => s.division))].sort((a, b) => String(a).localeCompare(String(b), "da"));
-    if (!divisioner.length) return `<div class="kort">Ingen godkendte holdresultater i ${esc(discPdf)} endnu.</div>`;
-    return divisioner.map((dv) => {
-      const raekker = st.filter((s) => s.division === dv).sort((a, b) => a.placering - b.placering || a.hold.localeCompare(b.hold, "da"));
-      const medPoint = raekker.some((r) => r.med_point);
-      const tabel = `<table><thead><tr><th>Plac.</th><th>Hold</th><th>Forening</th>
-        ${medPoint ? '<th class="tal">Point</th><th class="tal">Kampe</th>' : ""}
-        <th class="tal">${medPoint ? "Samlet score" : "Samlet holdscore"}</th><th class="tal">Runder</th></tr></thead><tbody>
-        ${raekker.map((r) => `<tr class="${r.placering <= (medPoint ? 1 : 3) ? "top" : ""}"><td class="plac">${r.placering}</td>
-          <td>${esc(r.hold)}</td><td>${esc(r.forening)}</td>
-          ${medPoint ? `<td class="tal"><b>${r.point}</b></td><td class="tal">${r.kampe}</td>` : ""}
-          <td class="tal">${medPoint ? r.score : `<b>${r.score}</b>`}</td><td class="tal">${r.runder}</td></tr>`).join("")}
-        </tbody></table>`;
-      return `<section class="kort"><h2>${esc(divNavn(dv))}</h2>${tabel}${medKampe ? (medPoint ? tegnKampe(dv) : tegnRunder(dv)) : ""}</section>`;
-    }).join("");
+<script>
+(() => {
+  const field = id => document.getElementById(id);
+  const escape = value => String(value ?? "").replace(/[&<>"']/g, char =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+  const divisionName = name => name === "Senior" ? "Senior Division"
+    : name?.replace(/^(\d+) Division$/, "$1. division") || "Uden division";
+  const rounds = count => Array.from({length: count}, (_, i) => i + 1);
+  const unique = values => [...new Set(values)];
+  const group = (rows, key) => Map.groupBy(rows, row => row[key]);
+  const table = (headings, rows) => `<table><thead><tr>${headings.map(h => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  const row = (cells, style = "") => `<tr class="${style}">${cells.map(c => `<td>${escape(c)}</td>`).join("")}</tr>`;
+  const roundHeaders = count => rounds(count).map(n => "Runde " + n);
+  const roundWeeks = [46, 48, 50, 3, 5, 7, 10];
+  let season;
+
+  function report(type, discipline, division, selectedRound) {
+    const forDiscipline = rows => rows.filter(x => x.disciplin === discipline && (!division || x.division === division));
+    const matches = forDiscipline(season.kampe);
+    const standings = forDiscipline(season.stilling);
+    const scores = forDiscipline(season.holdscorer);
+    const divisions = unique([...standings, ...matches, ...scores].map(x => x.division));
+    const teamRounds = discipline === "15m Standard" ? 4 : 7;
+    const heading = (title, landscape, body, date = "") => `<article class="rapport ${landscape ? "liggende" : "staaende"}">
+      <header class="pdfhoved"><div>ISSF Pistol Komité</div><h1>Danmarksturneringen ${escape(season.saeson)}</h1>
+      <h2>${escape(title)}</h2>${date ? `<p>${escape(date)}</p>` : ""}</header>${body}</article>`;
+    const updated = season.opdateret ? "Opdateret " + new Date(season.opdateret).toLocaleDateString("da-DK") : "";
+
+    function holdstilling() {
+      return divisions.map(name => {
+        const teams = standings.filter(x => x.division === name);
+        const point = teams.some(x => x.med_point);
+        const source = point ? matches : scores;
+        const values = new Map(source.filter(x => x.division === name).map(x =>
+          [JSON.stringify([x.hold, x.runde]), point ? x.point : x.score]));
+        return `<section class="pdfgruppe"><h3>${escape(divisionName(name))}</h3>${table(
+          ["Hold", ...roundHeaders(teamRounds), "Total"], teams.map(team =>
+            row([team.hold, ...rounds(teamRounds).map(n => values.get(JSON.stringify([team.hold, n]))),
+              point ? team.point : team.score])))}</section>`;
+      }).join("");
+    }
+
+    function divisionSheet(name) {
+      const byMatch = matches.filter(x => x.division === name && x.runde === selectedRound);
+      const teams = byMatch.length ? byMatch : scores.filter(x => x.division === name && x.runde === selectedRound);
+      const shooters = group(season.taellere.filter(x => x.disciplin === discipline && x.runde === selectedRound), "hold");
+      const series = Math.max(0, ...teams.flatMap(team => (shooters.get(team.hold) || []).map(x => x.serier.length)));
+      const matchGroups = group(teams, "pulje");
+      const isGroup = name === "4 Division" || [...matchGroups.values()].some(teams => teams.length > 2);
+      const headings = ["Hold / skytte", ...rounds(series).map(n => "S" + n), "Sum", ...(byMatch.length ? ["Point"] : [])];
+      const teamRows = team => [row([team.hold, ...Array(series).fill(""), team.score,
+        ...(byMatch.length ? [team.point] : [])], "holdlinje"), ...(shooters.get(team.hold) || []).map(x =>
+        row([x.skytte, ...rounds(series).map(n => x.serier[n - 1]), x.total, ...(byMatch.length ? [""] : [])]))];
+      const cards = [...matchGroups].map(([label, groupTeams]) => `<section class="pdfgruppe">
+        ${label ? `<h3>${escape(label)}</h3>` : ""}
+        ${isGroup ? table(headings, groupTeams.flatMap(teamRows)) :
+          `<div class="tohold">${groupTeams.map(team => table(headings, teamRows(team))).join("")}</div>`}
+        </section>`).join("");
+      return heading(`${divisionName(name)} – holdresultater · Runde ${selectedRound}`, !isGroup,
+        cards || "<p>Ingen holdresultater i runden.</p>", updated);
+    }
+
+    function schedule() {
+      return unique(matches.map(x => x.runde)).sort((a,b) => a-b).map(n => {
+        const sections = divisions.map(name => {
+          const teams = matches.filter(x => x.division === name && x.runde === n);
+          if (!teams.length) return "";
+          const rows = [...group(teams, "pulje")].flatMap(([label, entries]) =>
+            [row([label, "", ""], "holdlinje"), ...entries.map(x => row([x.hold, x.score, x.point]))]);
+          return `<section class="pdfgruppe"><h3>${escape(divisionName(name))}</h3>${table(["Hold", "Score", "Point"], rows)}</section>`;
+        });
+        return heading(`Divisions- og kampoversigt · Runde ${n}${roundWeeks[n-1] ? " · Uge " + roundWeeks[n-1] : ""}`,
+          true, `<div class="kampprogram">${sections.join("")}</div>`);
+      }).join("");
+    }
+
+    function individual() {
+      const groups = group(season.individuel.filter(x => x.disciplin === discipline), "klasse");
+      return `<div class="individuelt">${[...groups].map(([name, entries]) => `<section class="pdfgruppe"><h3>${escape(name)}</h3>${table(
+        ["Plac.", "Navn", "Forening", ...roundHeaders(7), "Total"], entries.map(x =>
+          row([x.placering, x.navn, x.forening, ...rounds(7).map(n => x.runder[n - 1]), x.total])))}</section>`).join("")}</div>`;
+    }
+
+    if (type === "division") return divisions.map(divisionSheet).join("");
+    if (type === "program") return schedule();
+    if (type === "hold") return heading(`${discipline} – holdstilling`, false, holdstilling(), updated);
+    const standard = discipline === "15m Standard";
+    return heading(`${discipline} – individuel resultatliste`, true, individual(), updated) +
+      (standard && standings.length ? heading("15 m standardpistol – holdkonkurrence", true, holdstilling(), updated) : "");
   }
 
-  function holdtabel(hold, runde) {
-    const skytter = data.taellere.filter(x => x.disciplin === discPdf && x.hold === hold.hold && x.runde === runde);
-    const antal = Math.max(0, ...skytter.map(x => x.serier.length));
-    const point = hold.point == null ? "" : `<span>${esc(hold.point)} p</span>`;
-    return `<div class="holdkort">
-      <div class="holdnavn"><strong>${esc(hold.hold)}</strong>${point}</div>
-      ${skytter.length ? `<table class="serietabel" aria-label="Tællende skytter for ${esc(hold.hold)}">
-        <thead><tr><th scope="col">Skytte</th>${Array.from({ length: antal }, (_, i) => `<th scope="col">S${i + 1}</th>`).join("")}<th scope="col">Sum</th></tr></thead>
-        <tbody>${skytter.map(x => `<tr><th scope="row">${esc(x.skytte)}${x.reserve ? "<small>Reserve</small>" : ""}</th>${Array.from({ length: antal }, (_, i) => `<td>${esc(x.serier[i] ?? "–")}</td>`).join("")}<td><strong>${esc(x.total)}</strong></td></tr>`).join("")}</tbody>
-        <tfoot><tr><th scope="row" colspan="${antal + 1}">Holdsum</th><td>${esc(hold.score ?? "–")}</td></tr></tfoot>
-      </table>` : `<div class="holdnavn"><span>Holdsum</span><strong>${esc(hold.score ?? "–")}</strong></div>`}
-    </div>`;
-  }
-
-  function tegnKampe(dv) {
-    const k = data.kampe.filter((x) => x.disciplin === discPdf && x.division === dv && (!pdfRunde || x.runde === pdfRunde));
-    const runder = [...new Set(k.map((x) => x.runde))].sort((a, b) => a - b);
-    if (!runder.length) return `<p>Ingen offentliggjorte kampe i udvalget.</p>`;
-    return runder.map((rn) => {
-      const pul = [...new Set(k.filter((x) => x.runde === rn).map((x) => x.pulje))];
-      return `<div class="runde"><h3>Runde ${rn}</h3>${pul.map((p) => {
-        const hold = k.filter((x) => x.runde === rn && x.pulje === p);
-        const st = hold[0].status;
-        return `<div class="pulje"><div class="pulje-titel">${esc(p)}<span class="status ${st === "Afgjort" ? "s-ok" : "s-afv"}">${esc(st)}</span></div>
-          ${hold.map(x => holdtabel(x, rn)).join("")}</div>`;
-      }).join("")}</div>`;
-    }).join("");
-  }
-
-  function tegnRunder(dv) {
-    const hs = data.holdscorer.filter((x) => x.disciplin === discPdf && x.division === dv && (!pdfRunde || x.runde === pdfRunde));
-    const runder = [...new Set(hs.map((x) => x.runde))].sort((a, b) => a - b);
-    if (!runder.length) return `<p>Ingen offentliggjorte holdresultater i udvalget.</p>`;
-    return runder.map((rn) =>
-      `<div class="runde"><h3>Runde ${rn}</h3>${hs.filter((x) => x.runde === rn)
-        .sort((a, b) => b.score - a.score).map(x => holdtabel(x, rn)).join("")}</div>`).join("");
-  }
-
-  function tegnIndiv() {
-    const rk = data.individuel.filter((x) => x.disciplin === discPdf);
-    if (!rk.length) return `<div class="kort">Ingen godkendte individuelle resultater i ${esc(discPdf)} endnu.</div>`;
-    let maks = 0; rk.forEach((x) => x.runder.forEach((v, i) => { if (v != null) maks = Math.max(maks, i + 1); }));
-    const klasser = [...new Set(rk.map((x) => x.klasse))];
-    return klasser.map((kl) => {
-      const r = rk.filter((x) => x.klasse === kl);
-      if (!r.length) return "";
-      return `<section class="kort"><h2>${esc(kl)}</h2><table><thead><tr><th>Plac.</th><th>Navn</th><th>Forening</th>
-        ${Array.from({ length: maks }, (_, i) => `<th class="tal">R${i + 1}</th>`).join("")}<th class="tal">Total</th></tr></thead><tbody>
-        ${r.map((x) => `<tr class="${x.placering <= 3 ? "top" : ""}"><td class="plac">${x.placering}</td><td>${esc(x.navn)}</td><td>${esc(x.forening)}</td>
-          ${x.runder.slice(0, maks).map((v) => `<td class="tal">${v == null ? "" : v}</td>`).join("")}<td class="tal"><b>${x.total}</b></td></tr>`).join("")}
-        </tbody></table></section>`;
-    }).join("");
-  }
-
-
-  function divisionsOversigt() {
-    const divisioner = [...new Set([...data.stilling, ...data.kampe, ...data.holdscorer]
-      .filter(x => x.disciplin === discPdf && (!division || x.division === division)).map(x => x.division))].sort((a,b) => a.localeCompare(b,"da"));
-    return divisioner.map(dv => {
-      const harKampe = data.kampe.some(x => x.disciplin === discPdf && x.division === dv && (!pdfRunde || x.runde === pdfRunde));
-      return `<section class="kort"><h2>${esc(divNavn(dv))}</h2>
-        ${harKampe ? tegnKampe(dv) : tegnRunder(dv)}</section>`;
-    }).join("");
-  }
-
-  function valg() {
-    const d = $("pdfDisciplin").value;
-    const navne = [...new Set([...data.stilling,...data.kampe,...data.holdscorer]
-      .filter(x => x.disciplin === d).map(x => x.division))].sort((a,b)=>a.localeCompare(b,"da"));
-    $("pdfDivision").replaceChildren(new Option("Alle divisioner", ""), ...navne.map(n=>new Option(divNavn(n),n)));
-    $("pdfDivision").disabled = !navne.length;
-    $("pdfIndhold").querySelector('[value="individuel"]').disabled = false;
+  function updateOptions() {
+    const discipline = field("pdfDisciplin").value;
+    const type = field("pdfIndhold").value;
+    const divisions = unique([...season.stilling, ...season.kampe, ...season.holdscorer]
+      .filter(x => x.disciplin === discipline).map(x => x.division));
+    const divisionPicker = field("pdfDivision");
+    const previous = divisionPicker.value;
+    divisionPicker.replaceChildren(new Option("Alle divisioner", ""), ...divisions.map(d => new Option(divisionName(d), d)));
+    if (divisions.includes(previous)) divisionPicker.value = previous;
+    field("pdfDivisionValg").hidden = !["division", "hold"].includes(type);
+    field("pdfRundeValg").hidden = type !== "division";
+    field("pdfPrint").disabled = type === "program"
+      ? !season.kampe.some(x => x.disciplin === discipline)
+      : ["division", "hold"].includes(type) && !divisions.length;
   }
 
   window.aabnPdf = async () => {
-    $("pdfStatus").textContent = "Henter offentliggjorte resultater …";
-    $("pdfRunde").replaceChildren(new Option("Alle runder", ""), ...Array.from({ length: 7 }, (_, i) => new Option(`Runde ${i + 1}`, i + 1)));
-    $("pdfRunde").value = String(rn);
-    $("pdfDisciplin").replaceChildren();
-    $("pdfDivision").replaceChildren();
-    $("pdfPrint").disabled = true;
-    $("pdfValg").showModal();
+    field("pdfPrint").disabled = true;
+    field("pdfStatus").textContent = "Henter offentliggjorte resultater …";
+    field("pdfValg").showModal();
     try {
-      await rpc({action:"list"});
-      data = await request("rest/v1/rpc/hent_resultater",{p_saeson:"2026/2027"});
-      $("pdfDisciplin").replaceChildren(new Option("Alle discipliner med resultater", ""));
-      for (const d of data.discipliner) $("pdfDisciplin").add(new Option(d,d));
-      $("pdfDisciplin").value = data.discipliner.includes(aktivDisciplin()) ? aktivDisciplin() : "";
-      valg();
-      $("pdfStatus").textContent = data.discipliner.length ? "" : "Ingen offentliggjorte resultater.";
-      $("pdfPrint").disabled = !data.discipliner.length;
-    } catch (e) { $("pdfStatus").textContent = e.message; }
-  };
-  $("pdfIndhold").addEventListener("change", () => {
-    $("pdfRundeValg").hidden = !["alle", "kampe"].includes($("pdfIndhold").value);
-  });
-  $("pdfDisciplin").addEventListener("change", valg);
-  $("pdfDivision").addEventListener("change", () => {
-    if ($("pdfDivision").value && $("pdfIndhold").value === "individuel") $("pdfIndhold").value = "alle";
-    $("pdfIndhold").querySelector('[value="individuel"]').disabled = !!$("pdfDivision").value;
-  });
-
-  $("pdfPrint").addEventListener("click", async () => {
-    const knap = $("pdfPrint"), valgt = $("pdfDisciplin").value;
-    const type = $("pdfIndhold").value, gammelDisc = discPdf;
-    knap.disabled = true;
-    try {
-      division = $("pdfDivision").value;
-      pdfRunde = Number($("pdfRunde").value);
-      const rapporter = [["individuel","Individuel stilling",tegnIndiv],
-        ["hold","Holdstilling",()=>tegnHold(false)],
-        ["kampe","Divisions- og kampoversigt",divisionsOversigt]];
-      $("pdfArk").innerHTML = (valgt ? [valgt] : data.discipliner).map(d => {
-        discPdf = d;
-        return rapporter.filter(r => (type === "alle" || r[0] === type) && (!division || r[0] !== "individuel")).map(([,titel,vis]) => `<article class="rapport">
-          <header class="pdfhoved"><img src="https://skytteunion.dk/img/SD_preLOGO_RV_hvidb.png" alt="Skydesport Danmark">
-          <strong>ISSF Pistol Komité · Pistolkomitéen</strong><h1>Danmarksturneringen</h1>
-          <p>${esc(data.saeson)} · ${esc(d)} · ${esc(titel)}${division ? " · "+esc(divNavn(division)) : ""}</p></header>${vis()}</article>`).join("");
-      }).join("");
-      discPdf = gammelDisc;
-        $("pdfStatus").textContent = "Indlæser logo …";
-      await Promise.race([
-        Promise.all([...$("pdfArk").querySelectorAll("img")].map(img => img.decode())),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("Logoet svarer ikke")), 8000))
-      ]).catch(() => $("pdfArk").querySelectorAll("img").forEach(img => {
-        if (!img.complete || !img.naturalWidth) img.remove();
-      }));
-      if (!$("pdfValg").open) return;
-      $("pdfValg").close();
-      document.body.classList.add("pdf-aktiv");
-      try { window.print(); } finally { document.body.classList.remove("pdf-aktiv"); }
-    } catch {
-      $("pdfStatus").textContent = "Udskriften kunne ikke klargøres. Prøv igen.";
-    } finally {
-      discPdf = gammelDisc;
-        knap.disabled = false;
+      season = await request("rest/v1/rpc/hent_resultater", {p_saeson:"2026/2027"});
+      field("pdfDisciplin").replaceChildren(...season.discipliner.map(d => new Option(d, d)));
+      if (season.discipliner.includes(disc)) field("pdfDisciplin").value = disc;
+      field("pdfRunde").replaceChildren(...rounds(7).map(n => new Option("Runde " + n, n)));
+      field("pdfRunde").value = String(rn);
+      updateOptions();
+      field("pdfStatus").textContent = "";
+    } catch (error) {
+      field("pdfStatus").textContent = error.message;
     }
+  };
+  field("pdfDisciplin").addEventListener("change", updateOptions);
+  field("pdfIndhold").addEventListener("change", updateOptions);
+  field("pdfPrint").addEventListener("click", () => {
+    const html = report(field("pdfIndhold").value, field("pdfDisciplin").value,
+      field("pdfDivisionValg").hidden ? "" : field("pdfDivision").value, Number(field("pdfRunde").value));
+    if (!html) {
+      field("pdfStatus").textContent = "Ingen resultater i det valgte udvalg.";
+      return;
+    }
+    field("pdfArk").innerHTML = html;
+    field("pdfValg").close();
+    document.body.classList.add("pdf-aktiv");
+    try { window.print(); } finally { document.body.classList.remove("pdf-aktiv"); }
   });
-
-
-})();</script>
+})();
+</script>
