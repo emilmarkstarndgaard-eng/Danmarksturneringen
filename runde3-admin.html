@@ -35,6 +35,8 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk :is(th,td) { font-size:inherit;padding:0.4mm 0.8mm;border:0;border-bottom:0.2mm solid #dfe6ee;white-space:normal;text-align:right; }
     #pdfArk :is(th,td):first-child { text-align:left; }
     #pdfArk th { background:#e3edf8;color:#142e51; }
+    #pdfArk tr.oprykning td { border-bottom:0.65mm solid #8bcf91; }
+    #pdfArk tr.nedrykning td { border-bottom:0.65mm solid #c93643; }
     #pdfArk .holdlinje { background:#f9e3e5;color:#761d28;font-weight:700; }
     #pdfArk .tohold { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm; }
     #pdfArk .tohold, #pdfArk tr, #pdfArk .kampprogram section { break-inside:avoid; }
@@ -267,15 +269,21 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 
     function holdstilling() {
       return divisions.map(name => {
-        const teams = standings.filter(x => x.division === name);
+        const teams = standings.filter(x => x.division === name).sort((a, b) => a.placering - b.placering);
+        const divisionNumber = discipline === "10m Luft" ? Number(/^([1-4]) Division$/.exec(name)?.[1]) : 0;
+        const showPromotion = divisionNumber >= 2 && teams.length >= 3;
+        const showRelegation = divisionNumber >= 1 && divisionNumber <= 3 && teams.length >= 3;
         const point = teams.some(x => x.med_point);
         const source = point ? matches : scores;
         const values = new Map(source.filter(x => x.division === name).map(x =>
           [JSON.stringify([x.hold, x.runde]), point ? x.point : x.score]));
         return `<section class="pdfgruppe"><h3>${escape(divisionName(name))}</h3>${table(
-          ["Hold", ...roundHeaders(teamRounds), "Total"], teams.map(team =>
-            row([team.hold, ...rounds(teamRounds).map(n => values.get(JSON.stringify([team.hold, n]))),
-              point ? team.point : team.score])))}</section>`;
+          ["Hold", ...roundHeaders(teamRounds), "Total"], teams.map((team, index) => {
+            const marker = [showPromotion && index === 1 ? "oprykning" : "",
+              showRelegation && index === teams.length - 3 ? "nedrykning" : ""].filter(Boolean).join(" ");
+            return row([team.hold, ...rounds(teamRounds).map(n => values.get(JSON.stringify([team.hold, n]))),
+              point ? team.point : team.score], marker);
+          }))}</section>`;
       }).join("");
     }
 
