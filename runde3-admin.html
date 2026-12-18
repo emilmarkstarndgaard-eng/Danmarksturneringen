@@ -86,6 +86,10 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   .admin-filter label {width:100%;margin:0}
   .admin-filter input {width:100%}
 }
+  #reserveDialog {width:min(520px,94vw)}
+  #reserveForm label {display:block;margin:10px 0}
+  #reserveForm :is(input,select) {display:block;width:100%;margin:4px 0}
+  #reserveForm [hidden] {display:none}
 </style>
 <header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
@@ -105,6 +109,23 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   <p><button value="luk">Annuller</button> <button id="pdfPrint" type="button">Åbn udskrift</button> <button id="pdfZip" type="button" disabled>Gem sæt</button></p>
   <p id="pdfStatus" role="status"></p>
 </form>
+</dialog>
+<dialog id="reserveDialog" aria-labelledby="reserveTitle">
+ <form id="reserveForm">
+  <h2 id="reserveTitle">Tilføj reserve</h2>
+  <p id="reserveScope"></p>
+  <label>Hold<select id="reserveTeam" required></select></label>
+  <label>Skytte<select id="reserveMode"><option value="existing">Vælg eksisterende skytte</option><option value="new">Opret ny skytte</option></select></label>
+  <div id="reserveExisting"><label>Eksisterende skytte<select id="reserveAthlete" required></select></label></div>
+  <div id="reserveNew" hidden>
+   <label>Fulde navn<input id="reserveName" maxlength="120" autocomplete="off"></label>
+   <label>Klasse<input id="reserveClass" maxlength="60" list="reserveClasses" autocomplete="off"></label>
+   <datalist id="reserveClasses"></datalist>
+  </div>
+  <p id="reserveStatus" role="status"></p>
+  <button type="submit" class="on" id="reserveSave" disabled>Gem reserve</button>
+  <button type="button" id="reserveCancel">Annuller</button>
+ </form>
 </dialog>
 <div id="pdfArk"></div>
 <script src="config.js"></script><script>
@@ -185,7 +206,7 @@ function drawClubs(){
  const records=a.filter(r=>r.sk===p.sk),other=records.find(x=>x.h&&x.id),r=records.find(r=>r.id&&(t?r.h===t.name:!r.h))||(t&&!other&&records.find(x=>x.id&&!x.h&&!x.v.slice(t.len).some(Boolean))),missing=records.find(x=>!x.id),row=r||missing;
  const n=t?t.len:p.len,role=m?m.role:'Individuel';
  let status=r?(r.public?'Offentlig':r.ok?'Låst':'Kladde'):t&&other?'På '+esc(other.h):missing?(m?.role==='Reserve'?'Reserve':'Mangler'):records.length?'Se anden række':'Ingen række';
- const args=row?all.indexOf(row):null,btn=row&&(r||!state.released)?'<button onclick="change('+args+',false,'+(t?t.id:'-1')+')">'+(r?'Ret':'Indtast')+'</button>'+(missing?'<button onclick="change('+args+',true,'+(t?t.id:'-1')+')">Nul</button>':''):'–';
+ const args=row?all.indexOf(row):null,btn=!row&&m?.reserve_fremad&&!state.released&&!records.length?'<button onclick="enterReserve('+p.sk+','+t.id+')">Indtast</button>':row&&(r||!state.released)?'<button onclick="change('+args+',false,'+(t?t.id:'-1')+')">'+(r?'Ret':'Indtast')+'</button>'+(missing?'<button onclick="change('+args+',true,'+(t?t.id:'-1')+')">Nul</button>':''):'–';
  return [esc(p.name)+'<small>'+esc(role)+' · '+esc(p.class)+'</small>',status,...Array.from({length:6},(_,i)=>i<n?esc(r?.v?.[i]):''),r?'<b>'+total(r)+'</b>':'–',participationBox(r,t,'team'),participationBox(r,t,'ind'),btn+approveBtn(r)]
  }
  let html='';
@@ -199,6 +220,14 @@ function drawClubs(){
  $('body').innerHTML=html||'<section>Ingen skytter i dette udvalg.</section>'
 }
 let state,filter='Mangler',current;
+function enterReserve(sk,hid){
+ const club=state.clubs.find(c=>c.id===clubId);
+ const team=club?.teams.find(t=>t.id===hid);
+ const member=team?.members.find(m=>m.sk===sk&&m.reserve_fremad);
+ const athlete=club?.people.find(p=>p.sk===sk);
+ if(!member||!athlete||state.released)return;
+ editResult({sk,n:athlete.name,h:team.name,hid,len:team.len});
+}
 const rpc=p=>request('rest/v1/rpc/dkt3',{p:{disc,round:rn,...p}},true),total=r=>r.v.reduce((s,n)=>s+n,0);
 async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
 function login(){
@@ -235,6 +264,7 @@ async function loadRows(round=rn,discipline=disc){
    <button onclick="run(loadRows)">Opdatér status</button>
    <button onclick="run(preview)" ${state.rows.length?'':'disabled'}>Forhåndsvis runde</button>
    <button class="on" onclick="releaseDialog()" ${state.released||!state.rows.length?'disabled':''}>Offentliggør runde</button>
+   <button onclick="openReserve()" ${state.released||!state.clubs.some(c=>c.teams.length)?'disabled':''}>Tilføj reserve</button>
    <button onclick="aabnPdf()">PDF / Gem sæt</button>
    <button onclick="logout()">Log ud</button>
   </div>
@@ -277,7 +307,10 @@ function draw(){
  let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' markeret til hold · '+(!r.id?esc(r.role):r.team?(r.ind?'hold og individuel':'kun hold'):r.ind?'kun individuel':'tæller ikke')+'</small>':r.id&&!r.ind?'Tæller ikke':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',state.released&&!r.id?'–':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>')]}))||'<section class="admin-empty">'+(search?'Ingen resultater matcher søgningen.':filter==='Mangler'?'Ingen manglende resultater.':filter==='Kladder'?'Ingen kladder til godkendelse.':'Ingen godkendte resultater endnu.')+'</section>'
 }
 function change(i,z=false,hid=null){
- current=state.rows.concat(state.missing)[i];if(hid===-1&&!current.id){const p=state.clubs.flatMap(c=>c.people).find(p=>p.sk===current.sk);current={...current,hid:null,h:null,len:p.len}}else if(hid!=null&&!current.id){let t=state.clubs.flatMap(c=>c.teams).find(t=>t.id===hid);current={...current,hid,h:t.name,len:t.len}}let r=current;
+ current=state.rows.concat(state.missing)[i];if(hid===-1&&!current.id){const p=state.clubs.flatMap(c=>c.people).find(p=>p.sk===current.sk);current={...current,hid:null,h:null,len:p.len}}else if(hid!=null&&!current.id){let t=state.clubs.flatMap(c=>c.teams).find(t=>t.id===hid);current={...current,hid,h:t.name,len:t.len}}editResult(current,z)
+}
+function editResult(r,z=false){
+ current=r;
  $('who').textContent=r.n;$('info').textContent=(r.h||'Individuel')+(r.public?' · Ændringen bliver offentlig straks.':r.ok?' · Forbliver låst, uden publicering.':' · Gemmes uden publicering.');
  $('ser').innerHTML=(r.v||Array(6).fill(z?0:'')).map((n,j)=>'<label>S'+(j+1)+'<br><input type="number" required min="0" max="100" value="'+(j>=r.len?0:n)+'" '+(j>=r.len?'readonly':'')+'></label>').join('');
  const calc=()=>{$('running').textContent='Total · '+[...$('ser').querySelectorAll('input')].reduce((n,i)=>n+Number(i.value),0)+' point'};$('ser').oninput=calc;calc();
@@ -325,6 +358,70 @@ async function releaseDialog(){
   };
  }catch(e){if(box.open)$('summary').textContent=e.message}
 }
+let reserveRequest=0,reserveReady=false;
+function reserveMode(){
+ const create=$('reserveMode').value==='new';
+ $('reserveNew').hidden=!create;
+ $('reserveExisting').hidden=create;
+ $('reserveName').required=$('reserveClass').required=create;
+ $('reserveAthlete').required=!create;
+ $('reserveSave').disabled=!reserveReady||(!create&&!$('reserveAthlete').value);
+}
+async function reserveOptions(){
+ const seq=++reserveRequest;
+ reserveReady=false;reserveMode();
+ $('reserveStatus').textContent='Henter skytter fra holdets forening …';
+ $('reserveAthlete').replaceChildren(new Option('Vælg skytte',''));
+ try{
+  const result=await rpc({action:'reserve_options',hid:Number($('reserveTeam').value)});
+  if(seq!==reserveRequest||!$('reserveDialog').open)return;
+  $('reserveAthlete').append(...result.available.map(s=>new Option(s.name+(s.class?' · '+s.class:''),s.id)));
+  $('reserveClasses').replaceChildren(...result.classes.map(c=>new Option(c,c)));
+  $('reserveStatus').textContent=result.available.length?'':'Ingen tilgængelige eksisterende skytter på dette hold. Du kan oprette en ny skytte.';
+  reserveReady=true;reserveMode();
+ }catch(e){if(seq===reserveRequest)$('reserveStatus').textContent=e.message}
+}
+function openReserve(){
+ if(!state||state.released||working)return;
+ const teams=state.clubs.flatMap(c=>c.teams.map(t=>new Option(c.name+' · '+t.name,t.id)));
+ if(!teams.length)return;
+ $('reserveForm').reset();
+ $('reserveTeam').replaceChildren(...teams);
+ const club=state.clubs.find(c=>c.id===clubId);
+ if(club?.teams.length)$('reserveTeam').value=club.teams[0].id;
+ $('reserveScope').textContent=disc+' · Fra runde '+rn+' og resten af sæsonen';
+ $('reserveDialog').showModal();reserveOptions();
+}
+$('reserveMode').onchange=$('reserveAthlete').onchange=reserveMode;
+$('reserveTeam').onchange=reserveOptions;
+$('reserveCancel').onclick=()=>$('reserveDialog').close();
+$('reserveForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(!reserveReady||working)return;
+ working=true;
+ const hid=Number($('reserveTeam').value);
+ const club=state.clubs.find(c=>c.teams.some(t=>t.id===hid));
+ const person=$('reserveMode').value==='new'
+  ? {name:$('reserveName').value.trim(),class:$('reserveClass').value.trim()}
+  : {sk:Number($('reserveAthlete').value)};
+ const form=$('reserveForm'),fields=[...form.elements];
+ fields.forEach(element=>element.disabled=true);
+ $('reserveStatus').textContent='Gemmer …';
+ let saved=false;
+ try{
+  await rpc({action:'reserve_add',hid,...person});
+  saved=true;
+  $('reserveDialog').close();
+  filter='Foreninger';clubId=club.id;
+  await loadRows();
+  msg('Reserven er tilføjet holdkortet.');
+ }catch(error){
+  if(saved)msg('Reserven er gemt. Opdatér status for at se holdkortet.');
+  else $('reserveStatus').textContent=error.message;
+ }finally{
+  working=false;fields.forEach(element=>element.disabled=false);reserveMode();
+ }
+};
 async function logout(){try{await request('auth/v1/logout',{},true)}catch{}location.replace(location.pathname+location.search)}
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);login();
 </script>
