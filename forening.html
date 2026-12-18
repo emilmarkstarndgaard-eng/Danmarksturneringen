@@ -3,13 +3,6 @@
 <head>
 <meta charset="utf-8"><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>
-  // Uden foreningslink (#f=...) sendes besøgende direkte til resultatsiden
-  (function () {
-    var h = new URLSearchParams(location.hash.slice(1)), q = new URLSearchParams(location.search);
-    if (!h.get("f") && !q.get("f")) location.replace("resultater.html");
-  })();
-</script>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Danmarksturneringen – resultatindberetning</title>
@@ -57,17 +50,42 @@
   details > summary { cursor:pointer; font-weight:700; color:var(--navy); font-size:1.1rem; }
   .soeg { padding:6px; font-size:1rem; border:1px solid #bbb; border-radius:4px; margin:8px 0; width:100%; max-width:320px; }
   @media (max-width:700px) { input[type=number] { width:3.4em; } th, td { padding:4px 3px; } }
+  body { background:#f3f6fa; }
+  header .header-inner { max-width:1100px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap; }
+  header a { color:#fff; }
+  .kort { border-color:#dbe4ed;border-radius:12px; }
+  #login { max-width:430px;margin:26px auto;padding:24px; }
+  #login h2 { margin-top:0; }
+  #login label { display:block;font-weight:600;margin:12px 0; }
+  #login input { display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #aebccd;border-radius:6px;font:inherit; }
+  .login-actions { display:flex;gap:8px;flex-wrap:wrap; }
+  .intro { color:#41536b;line-height:1.55; }
+  #logout { margin-left:8px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>Danmarksturneringen – resultatindberetning</h1>
-  <p id="undertitel">Indlæser …</p>
+  <div class="header-inner">
+    <div><h1>Danmarksturneringen</h1><p id="undertitel">Resultatindberetning</p></div>
+    <div><a href="./">Se offentlige resultater</a> <button id="logout" class="sekundaer skjult">Log ud</button></div>
+  </div>
 </header>
 <main>
-  <div id="besked" class="besked skjult"></div>
+  <div id="besked" class="besked skjult" role="status"></div>
+  <section id="login" class="kort skjult">
+    <h2>Foreningslogin</h2>
+    <p class="intro">Brug den mailadresse, som turneringsadministrationen har givet adgang til din forening.</p>
+    <form id="loginForm">
+      <label>Mailadresse<input id="loginEmail" type="email" autocomplete="username" required></label>
+      <label>Adgangskode<input id="loginPassword" type="password" autocomplete="current-password" minlength="8" required></label>
+      <div class="login-actions">
+        <button class="primaer" type="submit">Log ind</button>
+        <button class="sekundaer" type="submit" value="signup">Opret konto</button>
+      </div>
+    </form>
+  </section>
 
-  <section class="kort" id="vaelg">
+  <section class="kort skjult" id="vaelg">
     <div class="raekke">
       <label class="felt" for="disciplin">Disciplin</label>
       <select id="disciplin"></select>
@@ -106,6 +124,12 @@
   const $ = (id) => document.getElementById(id);
   const hp = new URLSearchParams(location.hash.slice(1));
   const token = hp.get("f") || new URLSearchParams(location.search).get("f");
+  const sessionKey = "dkt.club.session.v1";
+  let session = null, refreshing, loadVersion = 0;
+  window.addEventListener("hashchange", () => {
+    const link = new URLSearchParams(location.hash.slice(1)).get("f");
+    if (link && link !== token) location.reload();
+  });
   let data = null;      // svar fra hent_forening
   let raekker = [];     // én pr. skytte-række på siden
   let aendringer = [];
@@ -117,14 +141,62 @@
     if (tekst) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  function storeSession(value) {
+    session = value;
+    try {
+      if (value) sessionStorage.setItem(sessionKey, JSON.stringify(value));
+      else sessionStorage.removeItem(sessionKey);
+    } catch {}
+  }
+
+  function useSession(response) {
+    if (!response?.access_token || !response.refresh_token) throw new Error("Login returnerede ingen gyldig session.");
+    storeSession({ access: response.access_token, refresh: response.refresh_token,
+      expires: Number(response.expires_at) || Math.floor(Date.now() / 1000) + Number(response.expires_in || 0) });
+  }
+
+  async function auth(path, body, access) {
+    const headers = { "Content-Type": "application/json", apikey: C.SUPABASE_KEY };
+    if (access) headers.Authorization = "Bearer " + access;
+    const res = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/" + path,
+      { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw Object.assign(new Error(data?.msg || data?.message || data?.error_description || "Login mislykkedes."), { status: res.status });
+    return data;
+  }
+
+  async function accessToken() {
+    if (!session) throw Object.assign(new Error("Log ind for at fortsætte."), { status: 401 });
+    if (session.expires > Date.now() / 1000 + 60) return session.access;
+    refreshing ??= auth("token?grant_type=refresh_token", { refresh_token: session.refresh })
+      .then(useSession).catch(error => {
+        if ([400,401,403].includes(error.status)) {
+          storeSession(null);
+          throw Object.assign(new Error("Dit login er udløbet. Log ind igen."), { status: 401 });
+        }
+        throw error;
+      }).finally(() => { refreshing = undefined; });
+    await refreshing;
+    return session.access;
+  }
+
+  function showLogin() {
+    ++loadVersion; data = null; raekker = []; aendringer = [];
+    $("sektioner").replaceChildren(); $("kontrolindhold").replaceChildren(); $("opsum").replaceChildren();
+    for (const id of ["vaelg", "formular", "kontrol", "logout"]) $(id).classList.add("skjult");
+    $("login").classList.remove("skjult");
+    $("undertitel").textContent = "Resultatindberetning";
+  }
+
   async function rpc(navn, body) {
     const headers = { "Content-Type": "application/json", "apikey": C.SUPABASE_KEY };
-    if ((C.SUPABASE_KEY || "").startsWith("eyJ")) headers["Authorization"] = "Bearer " + C.SUPABASE_KEY;
+    if (!token) headers.Authorization = "Bearer " + await accessToken();
+    else if ((C.SUPABASE_KEY || "").startsWith("eyJ")) headers.Authorization = "Bearer " + C.SUPABASE_KEY;
     const res = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/rest/v1/rpc/" + navn,
-      { method: "POST", headers, body: JSON.stringify(body) });
+      { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
     const txt = await res.text();
     let json = null; try { json = txt ? JSON.parse(txt) : null; } catch (e) {}
-    if (!res.ok) throw new Error((json && (json.message || json.hint)) || ("Serverfejl " + res.status));
+    if (!res.ok) throw Object.assign(new Error(json?.message || json?.hint || ("Serverfejl " + res.status)), { status: res.status });
     return json;
   }
 
@@ -345,14 +417,16 @@
   $("genindlaes").addEventListener("click", () => hent());
 
   $("indsend").addEventListener("click", async () => {
-    const knap = $("indsend"); knap.disabled = true; knap.textContent = "Indsender …";
+    const knap = $("indsend"); knap.disabled = true;
+    const changes = aendringer;
+    rundeSel.disabled = discSel.disabled = $("tilbage").disabled = true; knap.textContent = "Indsender …";
     try {
       const svar = await rpc("indsend_forening", {
         p_token: token, p_runde: Number(rundeSel.value), p_disciplin: discSel.value,
-        p_resultater: aendringer.map(({ skytte_id, konkurrence, hold_id, serier, taeller_til_hold, individuelt }) =>
+        p_resultater: changes.map(({ skytte_id, konkurrence, hold_id, serier, taeller_til_hold, individuelt }) =>
                                      ({ skytte_id, konkurrence, hold_id, serier, taeller_til_hold, individuelt }))
       });
-      const navn = (id, k) => { const x = aendringer.find((a) => a.skytte_id === id && (!k || a.konkurrence === k)); return x ? x.navn + (k === "individuel" ? " (individuelt)" : "") : "Skytte " + id; };
+      const navn = (id, k) => { const x = changes.find((a) => a.skytte_id === id && (!k || a.konkurrence === k)); return x ? x.navn + (k === "individuel" ? " (individuelt)" : "") : "Skytte " + id; };
       await hent(true);
       if (svar.afvist && svar.afvist.length) {
         besked(svar.gemt + " resultat(er) gemt. Afvist: " + svar.afvist.map((a) => navn(a.skytte_id, a.konkurrence) + ": " + a.aarsag).join("; "), "err");
@@ -361,35 +435,81 @@
       }
     } catch (e) {
       besked("Indsendelsen mislykkedes: " + e.message + ". Prøv igen, eller kontakt turneringsadministrationen.", "err");
-      $("kontrol").classList.add("skjult"); $("formular").classList.remove("skjult");
-    } finally { knap.disabled = false; knap.textContent = "Indsend resultater"; }
+      if (!token && [401,403].includes(e.status)) { storeSession(null); showLogin(); }
+      else { $("kontrol").classList.add("skjult"); $("formular").classList.remove("skjult"); }
+    } finally {
+      rundeSel.disabled = discSel.disabled = $("tilbage").disabled = knap.disabled = false;
+      knap.textContent = "Indsend resultater";
+    }
   });
 
   async function hent(stille) {
-    if (!stille) besked("", "");
+    const turn = ++loadVersion;
+    if (!stille) besked("Henter holdkort …", "info");
+    for (const id of ["formular", "kontrol"]) $(id).classList.add("skjult");
     try {
-      data = await rpc("hent_forening", { p_token: token, p_runde: Number(rundeSel.value), p_disciplin: discSel.value });
+      const result = await rpc("hent_forening", { p_token: token, p_runde: Number(rundeSel.value), p_disciplin: discSel.value });
+      if (turn !== loadVersion) return;
+      data = result;
       if (!localStorage.getItem("dkt_disc") && data.hold_discipliner.length && !data.hold_discipliner.includes(discSel.value)) {
         discSel.value = data.hold_discipliner[0]; return hent(stille);
       }
-      $("undertitel").textContent = data.forening;
+      $("login").classList.add("skjult");
+      $("vaelg").classList.remove("skjult");
+      $("logout").classList.toggle("skjult", !!token);
+      $("undertitel").textContent = data.forening + " · Sæson " + data.saeson;
       document.title = data.forening + " – indberetning";
+      besked("", "");
       tegn();
     } catch (e) {
-      $("formular").classList.add("skjult"); $("undertitel").textContent = "";
-      besked(e.message + ". Kontrollér at du har brugt hele linket fra turneringsadministrationen.", "err");
+      if (turn !== loadVersion) return;
+      if (!token) {
+        if ([401,403].includes(e.status)) storeSession(null);
+        showLogin();
+      }
+      besked(e.message + (token ? ". Kontrollér at du har brugt hele indberetningslinket." : ""), "err");
     }
   }
 
+  $("loginForm").onsubmit = async event => {
+    event.preventDefault();
+    const signup = event.submitter?.value === "signup";
+    const form = $("loginForm"), email = $("loginEmail").value.trim(), password = $("loginPassword").value;
+    const buttons = [...form.querySelectorAll("button")];
+    buttons.forEach(button => button.disabled = true);
+    besked(signup ? "Opretter konto …" : "Logger ind …", "info");
+    try {
+      const response = await auth(signup ? "signup?redirect_to=" + encodeURIComponent(location.origin + "/") : "token?grant_type=password",
+        signup ? { email, password, data: { portal: "forening" } } : { email, password });
+      $("loginPassword").value = "";
+      if (signup) {
+        besked("Åbn bekræftelsesmailen, og vend derefter tilbage for at logge ind.", "ok");
+        return;
+      }
+      useSession(response);
+      await hent();
+    } catch (error) {
+      besked(error.message, "err");
+    } finally {
+      buttons.forEach(button => button.disabled = false);
+    }
+  };
+
+  $("logout").onclick = async () => {
+    $("logout").disabled = true;
+    try { await auth("logout?scope=local", {}, await accessToken()); } catch {}
+    finally { storeSession(null); showLogin(); besked("Du er logget ud.", "info"); $("logout").disabled = false; }
+  };
+
   if (!C.SUPABASE_URL || !C.SUPABASE_KEY || C.SUPABASE_KEY.startsWith("INDSÆT")) {
-    $("undertitel").textContent = ""; $("vaelg").classList.add("skjult");
-    besked("Siden er ikke sat op endnu: indsæt Supabase-nøglen i config.js.", "err");
-  } else if (!token) {
-    $("undertitel").textContent = ""; $("vaelg").classList.add("skjult");
-    besked(hp.get("t") ? "Holdlinks er erstattet af foreningslinks. Bed turneringsadministrationen om jeres forenings link."
-                       : "Der mangler et indberetningslink. Brug det link, din forening har fået tilsendt.", "info");
-  } else {
+    besked("Siden mangler en forbindelse til turneringens database.", "err");
+  } else if (token) {
     hent();
+  } else {
+    if (location.hash) history.replaceState(null, "", location.pathname + location.search);
+    try { session = JSON.parse(sessionStorage.getItem(sessionKey) || "null"); } catch {}
+    if (session?.access && session?.refresh) hent();
+    else showLogin();
   }
 })();
 </script>
