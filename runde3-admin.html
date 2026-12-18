@@ -45,6 +45,13 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk .tohold { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm; }
     #pdfArk .tohold, #pdfArk tr, #pdfArk .kampprogram section { break-inside:avoid; }
     #pdfArk .kampprogram { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm 4mm;align-items:start; }
+    #pdfArk :is(.individuelt,.holdstilling,.divisionsresultater,.kampprogram) table { table-layout:fixed; }
+    #pdfArk .individuelt th:nth-child(1) { width:5%; }
+    #pdfArk .individuelt th:nth-child(2) { width:21%; }
+    #pdfArk .individuelt th:nth-child(3) { width:24%; }
+    #pdfArk .holdstilling th:first-child { width:30%; }
+    #pdfArk .divisionsresultater th:first-child { width:39%; }
+    #pdfArk .kampprogram th:first-child { width:68%; }
     #pdfArk .individuelt :is(th,td):nth-child(2), #pdfArk .individuelt :is(th,td):nth-child(3) { text-align:left; }
     #pdfArk thead { display:table-header-group; }
 </style>
@@ -307,7 +314,7 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
           `<div class="tohold">${groupTeams.map(team => table(headings, teamRows(team))).join("")}</div>`}
         </section>`).join("");
       return heading(`${divisionName(name)} – holdresultater · Runde ${selectedRound}`, !isGroup,
-        cards || "<p>Ingen holdresultater i runden.</p>", updated);
+        `<div class="divisionsresultater">${cards || "<p>Ingen holdresultater i runden.</p>"}</div>`, updated);
     }
 
     function schedule() {
@@ -333,10 +340,10 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 
     if (type === "division") return divisions.map(divisionSheet).join("");
     if (type === "program") return schedule();
-    if (type === "hold") return heading(`${discipline} – holdstilling`, false, holdstilling(), updated);
+    if (type === "hold") return heading(`${discipline} – holdstilling`, false, `<div class="holdstilling">${holdstilling()}</div>`, updated);
     const standard = discipline === "15m Standard";
     return heading(`${discipline} – individuel resultatliste`, true, individual(), updated) +
-      (standard && standings.length ? heading("15 m standardpistol – holdkonkurrence", true, holdstilling(), updated) : "");
+      (standard && standings.length ? heading("15 m standardpistol – holdkonkurrence", true, `<div class="holdstilling">${holdstilling()}</div>`, updated) : "");
   }
 
   function updateOptions() {
@@ -410,7 +417,7 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
   async function capturePdfPage(sheet, width, total, start, end) {
     const svgNS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(svgNS, "svg");
-    const scale = 2.5;
+    const scale = 4.5;
     svg.setAttribute("width", Math.ceil(width * scale));
     svg.setAttribute("height", Math.ceil((end - start) * scale));
     svg.setAttribute("viewBox", `0 ${start} ${width} ${end - start}`);
