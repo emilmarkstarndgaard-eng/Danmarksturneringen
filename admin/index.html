@@ -1,0 +1,1141 @@
+<!doctype html><html lang="da"><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Danmarksturneringen · Administration</title>
+<style id="pdfLayout">
+*{box-sizing:border-box}body{margin:0;color:#142d40;background:#f0f4f6;font:16px/1.45 system-ui}header{background:#102e42;color:white;padding:22px max(4%,(100% - 1220px)/2);border-bottom:5px solid #21b698}header b{letter-spacing:.13em;font-size:13px}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}main{max-width:1260px;padding:18px;margin:auto}section,dialog{border:none;background:white;border-radius:12px;padding:18px;overflow:auto;margin:15px 0}dialog{margin:auto;max-width:min(550px,96%)}dialog::backdrop{background:#102e4290}button,input,select,a{font:inherit;padding:9px 13px;border:1px solid #b8cbd1;border-radius:7px;background:white;color:#183748;margin:3px;max-width:100%}button,a{cursor:pointer;display:inline-block;text-decoration:none;font-weight:600}button:hover,.on{background:#086c62;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid #dee7ea;text-align:left}th{background:#e8f2f3}td:last-child{font-weight:bold}h2{font-size:20px;margin:6px 0 12px}small{display:block;color:#456174}#msg{color:#953d12;font-weight:bold}#stamp{color:#8ef0d2}#ser input{width:70px;padding:6px}label{display:inline-block}summary{cursor:pointer}nav{margin:8px 0}#banner{font-weight:bold;color:#963800}tr{break-inside:avoid}h2{break-after:avoid}
+@media print{body,header{background:white;color:black}nav,button,a,input,select,dialog,#msg,.hideprint{display:none!important}main,section,header{padding:0;overflow:visible}#stamp{color:#222}td,th{padding:3px;font-size:10pt}thead{display:table-header-group}h1{font-size:18pt}#banner{color:black}section{border-radius:0}}
+input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-align:middle}input.entry:disabled{cursor:default}#savedFlag{font-weight:600;color:#086c62}td:has(.entry){text-align:center}
+  #pdfArk { display:none; }
+  #pdfValg { max-width:min(36rem, 94vw); border:1px solid #aeb9ca; border-radius:12px; }
+  #pdfValg label { display:block; margin-block:10px; }
+  #pdfValg::backdrop { background:#15233899; }
+  
+  #pdfValg [hidden] { display:none; }
+  @page pdfStaaende { size:A4 portrait; margin:9mm 10mm; }
+  @page pdfLiggende { size:A4 landscape; margin:8mm 10mm; }
+  @media print {
+    body.pdf-aktiv > :not(#pdfArk) { display:none !important; }
+    body.pdf-aktiv #pdfArk { display:block; font:8pt/1.15 system-ui; color:#152435; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  }
+  #pdfArk.pdf-pakke { display:block;position:fixed;left:-1200px;top:0;width:277mm;background:white;font:8pt/1.15 "Tournament PDF", sans-serif;color:#152435; }
+  #pdfArk.pdf-pakke .staaende { width:190mm; }
+  #pdfArk.pdf-pakke .liggende { width:277mm; }
+    #pdfArk .rapport + .rapport { break-before:page; }
+    #pdfArk .staaende { page:pdfStaaende; }
+    #pdfArk .liggende { page:pdfLiggende; }
+    #pdfArk .pdfhoved { position:relative;background:white;color:#142e51;border:0;border-bottom:0.6mm solid #b91c28;padding:0 0 2mm;margin:0 0 2mm; }
+    #pdfArk .pdfLogo { position:absolute;top:0;left:0;width:36mm;height:8.2mm;overflow:hidden; }
+    #pdfArk .pdfLogo img { position:absolute;width:43.77mm;max-width:none;height:auto;left:-3.88mm;top:-17.36mm; }
+    #pdfArk .pdfhoved div, #pdfArk .pdfhoved p { text-align:right; margin:0; }
+    #pdfArk .pdfhoved h1 { font-size:14pt; text-align:center; margin:0; }
+    #pdfArk .pdfhoved h2 { font-size:10pt; text-align:center; margin:1mm 0; }
+    #pdfArk .pdfgruppe { padding:0;margin:0 0 1.4mm;overflow:visible;border:0;border-radius:1.6mm;outline:0.2mm solid #b9c9d8;outline-offset:-0.2mm;box-shadow:none;background:white; }
+    #pdfArk .pdfgruppe > h3 { border-radius:1.6mm 1.6mm 0 0; }
+    #pdfArk .pdfgruppe tr:last-child td { border-bottom-color:transparent; }
+    #pdfArk .tohold > table { border-radius:1.2mm;outline:0.2mm solid #d5dfe8;outline-offset:-0.2mm; }
+    #pdfArk .tohold { padding:0.7mm; }
+    #pdfArk .tohold th:first-child { border-top-left-radius:1.2mm; }
+    #pdfArk .tohold th:last-child { border-top-right-radius:1.2mm; }
+    #pdfArk h3 { font-size:8pt; margin:0; padding:0.65mm 1mm; color:white; background:#244b75; break-after:avoid; }
+    #pdfArk table { width:100%;border-collapse:collapse;font-size:inherit;line-height:inherit; }
+    #pdfArk :is(th,td) { font-size:inherit;padding:0.4mm 0.8mm;border:0;border-bottom:0.2mm solid #dfe6ee;white-space:normal;text-align:right; }
+    #pdfArk :is(th,td):first-child { text-align:left; }
+    #pdfArk th { background:#e3edf8;color:#142e51; }
+    #pdfArk tr.oprykning td { border-bottom:0.65mm solid #8bcf91; }
+    #pdfArk tr.nedrykning td { border-bottom:0.65mm solid #c93643; }
+    #pdfArk .holdlinje { background:#f9e3e5;color:#761d28;font-weight:700; }
+    #pdfArk .tohold { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4mm; }
+    #pdfArk .tohold, #pdfArk tr, #pdfArk .kampprogram section { break-inside:avoid; }
+    #pdfArk .kampprogram { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm 4mm;align-items:start; }
+    #pdfArk :is(.individuelt,.holdstilling,.divisionsresultater,.kampprogram) table { table-layout:fixed; }
+    #pdfArk .individuelt th:nth-child(1) { width:5%; }
+    #pdfArk .individuelt th:nth-child(2) { width:21%; }
+    #pdfArk .individuelt th:nth-child(3) { width:24%; }
+    #pdfArk .holdstilling th:first-child { width:30%; }
+    #pdfArk .divisionsresultater th:first-child { width:39%; }
+    #pdfArk .kampprogram th:first-child { width:68%; }
+    #pdfArk .individuelt :is(th,td):nth-child(2), #pdfArk .individuelt :is(th,td):nth-child(3) { text-align:left; }
+    #pdfArk thead { display:table-header-group; }
+.admin-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.admin-head a {background:transparent;color:white;border-color:#7893a3}
+.admin-head a:hover {background:#22495e}
+.admin-login {max-width:460px;margin:32px auto;padding:24px}
+.admin-login label {display:block;margin:12px 0}
+.admin-login input {display:block;width:100%;margin:4px 0}
+.admin-login details {margin-top:20px}
+.admin-workspace {margin:0 0 16px;padding:18px;border:1px solid #d5e0e6;overflow:visible}
+.admin-top,.admin-actions,.admin-filter,.admin-scope {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-top {justify-content:space-between}
+.admin-scope label {display:grid;gap:2px;font-size:.85rem;font-weight:600}
+.admin-scope button {align-self:end}
+.admin-actions {margin-top:12px;border-top:1px solid #dce5eb;padding-top:12px}
+.admin-status {border-radius:20px;background:#edf2f6;padding:5px 12px;font-weight:700}
+.admin-status.is-public {background:#def4eb;color:#12654d}
+.admin-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:14px 0 0}
+.admin-metrics button {display:block;text-align:left;background:#f4f8fa;margin:0}
+.admin-metrics button:hover {background:#e4f2ee;color:#15374a}
+.admin-metrics strong {display:block;font-size:1.2rem}
+.admin-help {margin-top:12px}
+.admin-help li + li {margin-top:5px}
+.admin-filter {background:white;border:1px solid #d5e0e6;border-radius:10px;padding:8px;margin:12px 0}
+.admin-filter label {margin-left:auto}
+.admin-filter input {max-width:100%;margin:0}
+.admin-empty {padding:20px}
+#msg:empty,#banner:empty,#nav:empty {display:none}
+#banner:not(:empty) {background:#fff1d2;border-radius:8px;padding:10px}
+@media(max-width:640px) {
+  .admin-workspace {padding:12px}
+  .admin-filter label {width:100%;margin:0}
+  .admin-filter input {width:100%}
+}
+  #reserveDialog {width:min(520px,94vw)}
+  #reserveForm label {display:block;margin:10px 0}
+  #reserveForm :is(input,select) {display:block;width:100%;margin:4px 0}
+  #reserveForm [hidden] {display:none}
+  #accessDialog {width:min(560px,94vw)}
+  #accessForm label {display:block}
+  #accessForm input {width:min(100%,360px);margin-left:0}
+  #accessList {list-style:none;padding:0}
+  #accessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
+  #clubAccessDialog {width:min(580px,94vw)}
+  #clubAccessForm label {display:block;margin:10px 0}
+  #clubAccessForm :is(input,select) {display:block;width:100%;margin-left:0}
+  #clubAccessForm [hidden] {display:none}
+  #clubAccessList {list-style:none;padding:0}
+  #clubAccessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
+  #nameReview {width:min(620px,94vw)}
+  #nameReview article {border-top:1px solid #d5e0e6;padding:10px 0;overflow-wrap:anywhere}
+  #directNameDialog {width:min(500px,94vw)}
+  #directNameForm label {display:block}
+  #directNameForm input {display:block;width:100%;margin:6px 0}
+</style>
+<header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
+<main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
+<dialog id="pdfValg">
+<form method="dialog">
+  <h2>Resultatlister som PDF</h2>
+  <p>Udskriften bruger sæson 2026/2027 og de offentliggjorte resultater.</p>
+  <label>Disciplin <select id="pdfDisciplin"></select></label>
+  <label id="pdfDivisionValg">Division <select id="pdfDivision"></select></label>
+  <label>Indhold <select id="pdfIndhold">
+    <option value="division">Divisionsresultater med skytter</option>
+    <option value="hold">Holdstilling</option>
+    <option value="individuel">Individuel resultatliste</option>
+    <option value="program">Divisions- og kampprogram</option>
+  </select></label>
+  <label id="pdfRundeValg">Runde for divisionsresultater og sæt <select id="pdfRunde"></select></label>
+  <p><button value="luk">Annuller</button> <button id="pdfPrint" type="button">Åbn udskrift</button> <button id="pdfZip" type="button" disabled>Gem sæt</button></p>
+  <p id="pdfStatus" role="status"></p>
+</form>
+</dialog>
+<dialog id="reserveDialog" aria-labelledby="reserveTitle">
+ <form id="reserveForm">
+  <h2 id="reserveTitle">Tilføj reserve</h2>
+  <p id="reserveScope"></p>
+  <label>Hold<select id="reserveTeam" required></select></label>
+  <label>Skytte<select id="reserveMode"><option value="existing">Vælg eksisterende skytte</option><option value="new">Opret ny skytte</option></select></label>
+  <div id="reserveExisting"><label>Eksisterende skytte<select id="reserveAthlete" required></select></label></div>
+  <div id="reserveNew" hidden>
+   <label>Fulde navn<input id="reserveName" maxlength="120" autocomplete="off"></label>
+   <label>Klasse<input id="reserveClass" maxlength="60" list="reserveClasses" autocomplete="off"></label>
+   <datalist id="reserveClasses"></datalist>
+  </div>
+  <p id="reserveStatus" role="status"></p>
+  <button type="submit" class="on" id="reserveSave" disabled>Gem reserve</button>
+  <button type="button" id="reserveCancel">Annuller</button>
+ </form>
+</dialog>
+<dialog id="accessDialog" aria-labelledby="accessTitle">
+ <h2 id="accessTitle">Turneringsadgang</h2>
+ <p>Tildel adgang med den mailadresse, personen bruger til at oprette og bekræfte sin konto på adminsiden.</p>
+ <form id="accessForm">
+  <label for="accessEmail">Mailadresse</label>
+  <input id="accessEmail" type="email" required maxlength="254" autocomplete="off">
+  <button type="submit" class="on">Tildel adgang</button>
+ </form>
+ <p id="accessStatus" role="status"></p>
+ <ul id="accessList"></ul>
+ <form method="dialog"><button>Luk</button></form>
+</dialog>
+<dialog id="clubAccessDialog" aria-labelledby="clubAccessTitle">
+ <h2 id="clubAccessTitle">Foreningsadgang</h2>
+ <p>Tildel adgang til en eksisterende forening, eller opret en ny forening med en kontaktperson.</p>
+ <form id="clubAccessForm">
+  <label>Forening<select id="clubAccessClub" required></select></label>
+  <label id="clubAccessNameField" hidden>Foreningens navn<input id="clubAccessName" maxlength="120"></label>
+  <label>Kontaktpersonens mailadresse<input id="clubAccessEmail" type="email" required maxlength="254" autocomplete="off"></label>
+  <button type="submit" class="on">Gem foreningsadgang</button>
+ </form>
+ <p><a href="/forening/" target="_blank" rel="noopener">Åbn foreningslogin ↗</a></p>
+ <p id="clubAccessStatus" role="status"></p>
+ <ul id="clubAccessList"></ul>
+ <form method="dialog"><button>Luk</button></form>
+</dialog>
+<dialog id="nameReview" aria-labelledby="nameReviewTitle">
+ <h2 id="nameReviewTitle">Navnerettelser</h2>
+ <p>Kontrollér, at forslaget retter navnet på den samme person.</p>
+ <p id="nameReviewStatus" role="status"></p>
+ <div id="nameReviewList"></div>
+ <form method="dialog"><button>Luk</button></form>
+</dialog>
+<dialog id="directNameDialog" aria-labelledby="directNameTitle">
+ <form id="directNameForm">
+  <h2 id="directNameTitle">Ret skyttens navn</h2>
+  <p id="directNameBefore"></p>
+  <label>Korrekt fulde navn<input id="directNameValue" required maxlength="120"></label>
+  <p id="directNameStatus" role="status"></p>
+  <button type="submit" class="on" id="directNameSave">Gem navnerettelse</button>
+  <button type="button" onclick="$('directNameDialog').close()">Annuller</button>
+ </form>
+</dialog>
+<div id="pdfArk"></div>
+<script src="config.js"></script><script>
+'use strict';
+const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),air=x=>x.disciplin===disc,r3=x=>air(x)&&x.runde===rn;
+const disciplines=['10m Luft','15m Standard','15m Fri','15m Grov'],params=new URLSearchParams(location.search);
+let rn=Number(params.get('runde'))||1,disc=disciplines.includes(params.get('disciplin'))?params.get('disciplin'):'10m Luft';
+if(!Number.isInteger(rn)||rn<1||rn>7)rn=1;
+function title(){document.title='Administration · '+disc+' · Runde '+rn}
+let session=null,data,view='Alle',working=false;
+const sessionKey='dkt.admin.session.v1';
+let refreshing;
+function msg(t){$('msg').textContent=t}
+async function request(path,b,priv=false){
+ const h={'Content-Type':'application/json',apikey:C.SUPABASE_KEY};if(priv)h.Authorization='Bearer '+await adminToken();
+ const r=await fetch(C.SUPABASE_URL+'/'+path,{method:'POST',headers:h,body:JSON.stringify(b),cache:'no-store',signal:AbortSignal.timeout(30000)});
+ const j=await r.json().catch(()=>null);
+ if(!r.ok)throw Object.assign(Error(j?.message||j?.msg||j?.error_description||'Prøv igen'),{status:r.status});
+ return j
+}
+function storeSession(value){
+ session=value;
+ try{
+  if(value)sessionStorage.setItem(sessionKey,JSON.stringify(value));
+  else sessionStorage.removeItem(sessionKey);
+ }catch{}
+}
+function useSession(response){
+ if(!response?.access_token||!response.refresh_token)throw Error('Login returnerede ingen gyldig session.');
+ storeSession({access:response.access_token,refresh:response.refresh_token,
+  expires:Number(response.expires_at)||Math.floor(Date.now()/1000)+Number(response.expires_in||0)});
+}
+async function adminToken(){
+ if(!session)throw Object.assign(Error('Log ind igen for at fortsætte.'),{status:401});
+ if(session.expires>Date.now()/1000+60)return session.access;
+ refreshing??=request('auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh})
+  .then(useSession).catch(error=>{
+   if([400,401,403].includes(error.status)){
+    storeSession(null);
+    throw Object.assign(Error('Din session er udløbet. Log ind igen.'),{status:401});
+   }
+   throw error;
+  }).finally(()=>{refreshing=undefined});
+ await refreshing;
+ return session.access;
+}
+function table(head,rows){return '<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function block(title,h,rows){return rows.length?'<section><h2>'+esc(title)+'</h2>'+table(h,rows)+'</section>':''}
+function report(){
+ const d=data,keep=x=>view==='Alle'||x===view,groups=(a,k,fn)=>[...new Set(a.map(x=>x[k]))].map(g=>fn(g,a.filter(x=>x[k]===g))).join('');
+ let html='';
+ const list=d.individuel.filter(air),teams=d.stilling.filter(air),sc=d.holdscorer.filter(r3),matches=d.kampe.filter(r3);
+ const ready=list.some(x=>x.runder[rn-1]!=null)||sc.length>0;
+ $('nav').innerHTML=['Alle','Hold','Kampe','Individuelt'].map(t=>'<button class="'+(t===view?'on':'')+'" onclick="view=this.textContent;report()">'+t+'</button>').join('')+' <button onclick="window.print()">Udskriv forhåndsvisning</button> <a href="./">Se offentlige resultater</a>';
+ if(!ready){$('body').innerHTML='<section><h2>Afventer offentliggørelse</h2>Runden vises her, når resultaterne er godkendt.</section>';return}
+ if(keep('Hold'))html+=groups(teams,'division',(g,rs)=>block('Holdstilling · '+g,['Pl.','Hold','R'+rn,'Point','Kampe','Samlet'],rs.map(x=>[esc(x.placering),esc(x.hold),esc(sc.find(s=>s.hold===x.hold)?.score),x.med_point?esc(x.point):'–',x.med_point?esc(x.kampe):'–',esc(x.score)])));
+ if(keep('Kampe'))html+=groups([...new Set([...matches,...sc].map(x=>x.division))].map(division=>({division})),'division',g=>{
+ let a=matches.filter(x=>x.division===g);if(!a.length)a=sc.filter(x=>x.division===g);
+ return block('Runde '+rn+' · '+g,['Pulje','Hold og tællende skytter','Status','Point','Score'],a.map(x=>[esc(x.pulje),esc(x.hold)+d.taellere.filter(t=>r3(t)&&t.hold===x.hold).map(t=>'<small>'+esc(t.skytte)+(t.reserve?' (reserve)':'')+' · '+esc(t.serier.join(' – '))+' = '+esc(t.total)+'</small>').join(''),esc(x.status),esc(x.point),esc(x.score)]))});
+ if(keep('Individuelt'))html+=groups(list,'klasse',(g,rs)=>block('Individuel stilling · '+g,['Pl.','Skytte','Forening',...Array.from({length:rn},(_,i)=>'R'+(i+1)),'Samlet'],rs.map(x=>[esc(x.placering),esc(x.navn),esc(x.forening),...x.runder.slice(0,rn).map(esc),esc(x.total)])));
+ $('body').innerHTML=html||'<section>Ingen resultater i denne visning.</section>'
+}
+</script>
+<dialog id="releaseBox"><h2>Offentliggør runde</h2><div id="options"></div><p id="summary"></p><button id="review">Forhåndsvis valgte runde</button><button class="on" id="release">Offentliggør runde</button><button onclick="$('releaseBox').close()">Annuller</button></dialog><dialog id="edit"><form id="editForm"><h2 id="who"></h2><p id="info"></p><div id="ser"></div><p id="running" aria-live="polite"></p><label id="countLabel"><input type="checkbox" id="asTeam">Tæl med på hold</label><p><input required id="why" placeholder="Årsag til registrering" maxlength="250"></p><button class="on" id="save">Gem kladde</button><button type="button" onclick="$('edit').close()">Annuller</button><p id="err"></p></form></dialog>
+<script>
+let clubId=null;
+function openClub(id){clubId=id;list()}
+function participationBox(r,t,field){
+ if(!r)return '–';
+ const other=state.rows.find(x=>x.sk===r.sk&&x.id!==r.id&&(field==='team'?x.h:x.ind));
+ const checked=field==='team'?r.team:r.ind;
+ const label=field==='team'?'Hold':'Individuelt';
+ const reason=field==='team'&&!t?'Vælg på holdkortet':!checked&&other?'Brug den separate række først':'';
+ return '<input class="entry" type="checkbox" aria-label="'+label+' for '+esc(r.n).replaceAll('"','&quot;')+'" title="'+(reason||label)+'" '+(checked?'checked ':'')+(reason?'disabled ':'')+'onchange="setParticipation(this,'+r.id+',&quot;'+field+'&quot;,'+(t?.id||'null')+')">'
+}
+async function setParticipation(box,id,field,hid){
+ const r=state.rows.find(x=>x.id===id),value=box.checked;
+ box.checked=!value;
+ if(!r||working)return;
+ const team=field==='team'?value:r.team,ind=field==='ind'?value:r.ind;
+ const info=r.n+' · '+disc+' · Runde '+rn+' · '+(team?'Hold':'')+(team&&ind?' og ':'')+(ind?'Individuelt':'');
+ if((r.public||r.ok||(!team&&!ind))&&!confirm(info+(!team&&!ind?'Resultatet vil ikke tælle nogen steder.':'')+(r.public?' Rettelsen bliver offentlig med det samme.':r.ok?' Resultatet forbliver låst.':'')+' Gem ændringen?'))return;
+ const query=$('query').value,y=window.scrollY,main=document.querySelector('main');
+ main.inert=true;
+ try{await run(async()=>{
+  await rpc({action:'participation',id,team,ind,hid:hid||r.hid,rev:state.rev,official:r.public?'yes':'no'});
+  await loadRows();$('query').value=query;draw();$('savedFlag').textContent='Gemt · '+r.n;window.scrollTo(0,y);
+ })}finally{main.inert=false}
+}
+function drawClubs(){
+ const q=$('query').value.trim().toLowerCase(),has=(...x)=>x.join(' ').toLowerCase().includes(q);
+ const c=state.clubs.find(c=>c.id===clubId),all=state.rows.concat(state.missing);
+ const entries=c=>all.filter(r=>c.people.some(p=>p.sk===r.sk));
+ $('clubactions').innerHTML='';$('clubnav').innerHTML='';
+ if(!c){
+ const clubs=state.clubs.filter(c=>has(c.name,...c.teams.map(t=>t.name),...c.people.map(p=>p.name)));
+ $('body').innerHTML=block('Foreninger · '+clubs.length,['Forening','Hold','Mangler','Kladder','Godkendt'],clubs.map(c=>{
+ const a=entries(c),n=a.filter(r=>!r.id).length;
+ return ['<button onclick="openClub('+c.id+')">'+esc(c.name)+' →</button>',c.teams.length,n?'<b style="color:#994000">'+n+'</b>':'0',a.filter(r=>r.id&&!r.ok).length,a.filter(r=>r.ok).length]
+ }))||'<section>Ingen foreninger fundet.</section>';return}
+ const a=entries(c),drafts=a.filter(r=>r.id&&!r.ok),miss=a.filter(r=>!r.id);
+ $('clubnav').innerHTML='<button onclick="openClub(null)">← Alle foreninger</button><select aria-label="Skift forening" onchange="openClub(Number(this.value))">'+state.clubs.map(b=>'<option value="'+b.id+'" '+(b.id===c.id?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select><h2>'+esc(c.name)+'</h2><p>'+c.teams.length+' hold · '+miss.length+' mangler · '+drafts.length+' kladder · '+a.filter(r=>r.ok).length+' godkendt</p>';
+ $('clubactions').innerHTML='<button class="on" id="clubapprove">Godkend forening ('+drafts.length+')</button><small>Alle foreningens kladder låses, også dem søgningen skjuler. Resultaterne offentliggøres først samlet.</small><p>Markér Hold og Indiv. for hver skytte. Ændringer gemmes straks. Højst tre holdresultater tæller efter turneringens regler.</p><div id="savedFlag" role="status"></div>';
+ $('clubapprove').disabled=!drafts.length;
+ $('clubapprove').onclick=()=>approve({club:c.id},c.name,drafts.length);
+ const headings=['Skytte','Status','S1','S2','S3','S4','S5','S6','Total','Hold','Indiv.','Handling'];
+ function line(p,t,m){
+ const records=a.filter(r=>r.sk===p.sk),other=records.find(x=>x.h&&x.id),r=records.find(r=>r.id&&(t?r.h===t.name:!r.h))||(t&&!other&&records.find(x=>x.id&&!x.h&&!x.v.slice(t.len).some(Boolean))),missing=records.find(x=>!x.id),row=r||missing;
+ const n=t?t.len:p.len,role=m?m.role:'Individuel';
+ let status=r?(r.public?'Offentlig':r.ok?'Låst':'Kladde'):t&&other?'På '+esc(other.h):missing?(m?.role==='Reserve'?'Reserve':'Mangler'):records.length?'Se anden række':'Ingen række';
+ const args=row?all.indexOf(row):null,btn=!row&&m?.reserve_fremad&&!state.released&&!records.length?'<button onclick="enterReserve('+p.sk+','+t.id+')">Indtast</button>':row&&(r||!state.released)?'<button onclick="change('+args+',false,'+(t?t.id:'-1')+')">'+(r?'Ret':'Indtast')+'</button>'+(missing?'<button onclick="change('+args+',true,'+(t?t.id:'-1')+')">Nul</button>':''):'–';
+ return [esc(p.name)+'<small>'+esc(role)+' · '+esc(p.class)+'</small>',status,...Array.from({length:6},(_,i)=>i<n?esc(r?.v?.[i]):''),r?'<b>'+total(r)+'</b>':'–',participationBox(r,t,'team'),participationBox(r,t,'ind'),btn+approveBtn(r)+directNameButton(p.sk)]
+ }
+ let html='';
+ for(const t of c.teams){
+ const members=t.members.map(m=>[c.people.find(p=>p.sk===m.sk),m]).filter(([p])=>p&&has(p.name,t.name,c.name));
+ const n=number(t.name);
+ html+=block(t.name+' · '+t.division+' · '+t.len+' serier · '+n+' markeret til hold'+(n<3?' · mangler '+(3-n):n>3?' · højst 3 tæller':' · komplet'),headings,members.map(([p,m])=>line(p,t,m)))
+ }
+ let individual=c.people.filter(p=>{const ts=c.teams.filter(t=>t.members.some(m=>m.sk===p.sk));return has(p.name,c.name,'individuel')&&(!ts.length||(ts.some(t=>t.len!==p.len)&&!a.some(r=>r.sk===p.sk&&r.id&&!r.h))||a.some(r=>r.sk===p.sk&&r.id&&!r.h&&(a.some(b=>b.sk===p.sk&&b.id&&b.h)||!ts.some(t=>!r.v.slice(t.len).some(Boolean)))))});
+ html+=block('Individuelle indberetninger',headings,individual.map(p=>line(p,null,null)));
+ $('body').innerHTML=html||'<section>Ingen skytter i dette udvalg.</section>'
+}
+let state,filter='Mangler',current;
+function enterReserve(sk,hid){
+ const club=state.clubs.find(c=>c.id===clubId);
+ const team=club?.teams.find(t=>t.id===hid);
+ const member=team?.members.find(m=>m.sk===sk&&m.reserve_fremad);
+ const athlete=club?.people.find(p=>p.sk===sk);
+ if(!member||!athlete||state.released)return;
+ editResult({sk,n:athlete.name,h:team.name,hid,len:team.len});
+}
+const rpc=p=>request('rest/v1/rpc/dkt3',{p:{disc,round:rn,...p}},true),total=r=>r.v.reduce((s,n)=>s+n,0);
+async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){if(!session&&e.status===401){for(const modal of document.querySelectorAll('dialog[open]'))modal.close();showLogin()}msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
+function login(){
+ $('panel').innerHTML='<section class="admin-login"><h2>Log ind</h2><form id="auth"><label>E-mail<input type="email" autocomplete="username" required id="email"></label><label>Adgangskode<input type="password" autocomplete="current-password" required id="pw" minlength="8"></label><button class="on" type="submit">Log ind</button> <button type="submit" value="signup">Opret konto</button></form><details><summary>Første gang du logger ind</summary><p>Opret en konto med den e-mailadresse, der har administratoradgang. Bekræft e-mailen, og log ind.</p></details><div id="notice" role="status"></div></section>';
+ $('auth').onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';run(async()=>{
+ const j=await request('auth/v1/'+(signup?'signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):'token?grant_type=password'),{email:$('email').value.trim(),password:$('pw').value});
+ $('pw').value='';if(signup){$('notice').textContent='Åbn bekræftelsesmailen og vend tilbage til denne side for at logge ind. Hvis du har en konto, så log ind.';return}
+ useSession(j);try{await loadRows()}catch(error){if([401,403].includes(error.status))storeSession(null);throw error}})}
+}
+async function loadRows(round=rn,discipline=disc){
+ const changed=!state||round!==rn||discipline!==disc;
+ const query=changed?'':$('query')?.value||'';
+ const next=await rpc({action:'list',round,disc:discipline});
+ rn=round;disc=discipline;state=next;title();
+ history.replaceState(null,'','?'+new URLSearchParams({runde:rn,disciplin:disc}));
+ const drafts=state.rows.filter(x=>!x.ok).length;
+ const approved=state.rows.filter(x=>x.ok).length;
+ if(changed){
+  filter=state.released?'Godkendte':drafts?'Kladder':'Mangler';
+  clubId=null;
+ }
+ $('stamp').textContent=disc+' · Runde '+rn;
+ $('panel').innerHTML=`<section class="admin-workspace">
+  <div class="admin-top">
+   <form id="scopeForm" class="admin-scope">${selectors('scope',true)}<button type="submit">Vis runde</button></form>
+   <span class="admin-status ${state.released?'is-public':''}">${state.released?'Offentliggjort':'Under behandling'}</span>
+  </div>
+  <div class="admin-metrics">
+   <button onclick="selectFilter('Mangler')"><strong>${state.missing.length}</strong>Manglende resultater</button>
+   <button onclick="selectFilter('Kladder')"><strong>${drafts}</strong>Kladder til godkendelse</button>
+   <button onclick="selectFilter('Godkendte')"><strong>${approved}</strong>Godkendte resultater</button>
+  </div>
+  <div class="admin-actions">
+   <button onclick="run(loadRows)">Opdatér status</button>
+   <button onclick="run(preview)" ${state.rows.length?'':'disabled'}>Forhåndsvis runde</button>
+   <button class="on" onclick="releaseDialog()" ${state.released||!state.rows.length?'disabled':''}>Offentliggør runde</button>
+   <button onclick="openReserve()" ${state.released||!state.clubs.some(c=>c.teams.length)?'disabled':''}>Tilføj reserve</button>
+   <button onclick="openNameReview()">Navnerettelser</button>
+   <button onclick="aabnPdf()">PDF / Gem sæt</button>
+   ${state.can_manage_access?'<button onclick="openAccess()">Turneringsadgang</button> <button onclick="openClubAccess()">Foreningsadgang</button>':''}
+   <button onclick="logout()">Log ud</button>
+  </div>
+  <details class="admin-help"><summary>Sådan behandler du en runde</summary>
+   <ol>
+    <li>Vælg disciplin og runde. Brug <b>Foreninger</b> til at gennemgå hold og skytter samlet.</li>
+    <li>Kontrollér manglende resultater og kladder. Godkendelse låser resultatet for foreningen.</li>
+    <li>Forhåndsvis runden, og vælg derefter <b>Offentliggør runde</b>. De godkendte resultater bliver synlige på resultatsiden.</li>
+   </ol>
+   <p><b>PDF / Gem sæt</b> bruger de offentliggjorte resultater.</p>
+  </details>
+ </section><div id="controls"></div>`;
+ $('scopeForm').onsubmit=e=>{
+  e.preventDefault();
+  run(()=>loadRows(Number($('scopeR').value),$('scopeD').value));
+ };
+ list(query);
+}
+function selectFilter(value){
+ filter=value;clubId=null;list();
+}
+function list(query=''){
+ $('banner').textContent='';$('nav').innerHTML='';
+ const filters=['Mangler','Kladder','Godkendte','Hold','Foreninger'];
+ $('controls').innerHTML=`<nav class="admin-filter" aria-label="Resultatfiltre">${filters.map(f=>
+  `<button class="${filter===f?'on':''}" aria-pressed="${filter===f}" onclick="selectFilter('${f}')">${f}</button>`
+ ).join('')}<label><input id="query" type="search" aria-label="Søg forening, hold eller skytte" placeholder="Søg forening, hold eller skytte" oninput="draw()"></label></nav>
+ ${filter==='Foreninger'?'<div id="clubnav"></div><div id="clubactions"></div>':''}`;
+ $('query').value=query;draw();
+}
+const number=h=>new Set(state.rows.filter(r=>r.h===h&&r.team).map(r=>r.sk)).size;
+function draw(){
+ if(filter==='Foreninger')return drawClubs()
+ const search=$('query').value.toLowerCase(),all=state.rows.concat(state.missing),match=r=>[r.n,r.h,r.club].join(' ').toLowerCase().includes(search);
+ if(filter==='Hold'){
+ const teams=[...new Set(all.map(r=>r.h).filter(Boolean))].sort((a,b)=>number(a)-number(b)||a.localeCompare(b,'da'));
+ $('body').innerHTML=block('Holdkontrol · inklusive kladder',['Hold','Markeret til hold','Mangler til tre','Skytter uden resultat'],teams.filter(h=>all.some(r=>r.h===h&&match(r))).map(h=>[esc(h),number(h),Math.max(0,3-number(h)),state.missing.filter(r=>r.h===h).map(r=>esc(r.n)).join(', ')||'–']));return}
+ const a=all.filter(r=>match(r)&&(filter==='Mangler'?!r.id:filter==='Kladder'?r.id&&!r.ok:r.ok));
+ $('body').innerHTML=block(filter+' · '+a.length,['Status','Skytte','Hold · inkl. kladder','Serier','Point','Handling'],a.map(r=>{
+ let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' markeret til hold · '+(!r.id?esc(r.role):r.team?(r.ind?'hold og individuel':'kun hold'):r.ind?'kun individuel':'tæller ikke')+'</small>':r.id&&!r.ind?'Tæller ikke':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',directNameButton(r.sk)+(state.released&&!r.id?'':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>'))]}))||'<section class="admin-empty">'+(search?'Ingen resultater matcher søgningen.':filter==='Mangler'?'Ingen manglende resultater.':filter==='Kladder'?'Ingen kladder til godkendelse.':'Ingen godkendte resultater endnu.')+'</section>'
+}
+function change(i,z=false,hid=null){
+ current=state.rows.concat(state.missing)[i];if(hid===-1&&!current.id){const p=state.clubs.flatMap(c=>c.people).find(p=>p.sk===current.sk);current={...current,hid:null,h:null,len:p.len}}else if(hid!=null&&!current.id){let t=state.clubs.flatMap(c=>c.teams).find(t=>t.id===hid);current={...current,hid,h:t.name,len:t.len}}editResult(current,z)
+}
+function editResult(r,z=false){
+ current=r;
+ $('who').textContent=r.n;$('info').textContent=(r.h||'Individuel')+(r.public?' · Ændringen bliver offentlig straks.':r.ok?' · Forbliver låst, uden publicering.':' · Gemmes uden publicering.');
+ $('ser').innerHTML=(r.v||Array(6).fill(z?0:'')).map((n,j)=>'<label>S'+(j+1)+'<br><input type="number" required min="0" max="100" value="'+(j>=r.len?0:n)+'" '+(j>=r.len?'readonly':'')+'></label>').join('');
+ const calc=()=>{$('running').textContent='Total · '+[...$('ser').querySelectorAll('input')].reduce((n,i)=>n+Number(i.value),0)+' point'};$('ser').oninput=calc;calc();
+ $('countLabel').hidden=!!r.id||!r.h;$('countLabel').style.display=r.id||!r.h?'none':'inline-block';$('asTeam').checked=!!r.h;$('why').value=z?'Nulskydning':'';$('save').textContent=r.public?'Ret offentligt resultat':r.ok?'Gem låst rettelse':'Gem kladde';$('err').textContent='';$('edit').showModal()
+}
+$('editForm').onsubmit=e=>{e.preventDefault();let r=current;if(r.public&&!confirm('Ret det offentliggjorte resultat med det samme?'))return;
+ run(async()=>{await rpc({action:'save',rev:state.rev,id:r.id,sk:r.sk,hid:$('asTeam').checked?r.hid:null,v:[...$('ser').querySelectorAll('input')].map(i=>+i.value),reason:$('why').value,official:r.public?'yes':'no'});$('edit').close();await loadRows()})};
+function selectors(prefix,labels=false){
+ return (labels?'<label>Disciplin':'')+'<select aria-label="Disciplin" id="'+prefix+'D">'+disciplines.map(d=>'<option '+(d===disc?'selected':'')+'>'+d+'</option>').join('')+'</select>'+(labels?'</label><label>Runde':'')+'<select aria-label="Runde" id="'+prefix+'R">'+Array.from({length:7},(_,i)=>'<option value="'+(i+1)+'" '+(rn===i+1?'selected':'')+'>Runde '+(i+1)+'</option>').join('')+'</select>'+(labels?'</label>':'')
+}
+function approveBtn(r){return r?.id&&!r.ok?'<button onclick="approveOne('+r.sk+')">Godkend skytte</button>':''}
+function approveOne(sk){const rows=state.rows.filter(r=>r.sk===sk&&!r.ok);if(rows.length)return approve({sk},rows[0].n,rows.length)}
+function approve(target,name,n){
+ if(!n||working||!confirm(name+' · '+disc+' · Runde '+rn+'\nGodkend og lås '+n+' resultatrækker? Foreningen kan derefter ikke rette dem. Intet offentliggøres.'))return;
+ return run(async()=>{await rpc({action:'approve',rev:state.rev,...target});await loadRows()})
+}
+async function preview(){
+ if(!state.rows.length)throw Error('Runden har ingen indberetninger.');
+ data=await rpc({action:'preview',rev:state.rev});
+ $('controls').innerHTML='<button onclick="list()">← Til administration</button>';
+ $('banner').textContent=(state.released?'Offentliggjort':'FORHÅNDSVISNING · inklusive kladder')+' · '+state.rows.length+' registrerede rækker · '+state.missing.length+' uden resultat';view='Alle';report();window.scrollTo(0,0)
+}
+async function releaseDialog(){
+ const box=$('releaseBox'),round=rn,discipline=disc;
+ $('options').textContent=discipline+' · Runde '+round;
+ $('summary').textContent='Kontrollerer rundens status …';
+ $('release').disabled=$('review').disabled=true;
+ box.showModal();
+ try{
+  const fresh=await rpc({action:'list',round,disc:discipline});
+  if(!box.open||round!==rn||discipline!==disc)return;
+  const drafts=fresh.rows.filter(r=>!r.ok).length,n=fresh.rows.length;
+  const reason=fresh.released?'Runden er allerede offentliggjort.':!n?'Der er ingen registrerede resultater.':drafts?drafts+' kladder skal godkendes først.':'Alle registrerede resultater er godkendt.';
+  $('summary').textContent=reason+' '+fresh.missing.length+' skytter fra tidligere runder mangler et resultat. Der indsættes ingen automatiske nuller.';
+  $('review').disabled=!n;
+  $('release').disabled=fresh.released||!!drafts||!n;
+  $('review').onclick=()=>{box.close();run(async()=>{await loadRows(round,discipline);await preview()})};
+  $('release').onclick=()=>{
+   if(working||!confirm('Offentliggør '+discipline+' · Runde '+round+' med '+n+' godkendte resultatrækker? Foreningerne kan derefter ikke efterindberette.'))return;
+   box.close();return run(async()=>{
+    const count=await rpc({action:'release_round',disc:discipline,round,rev:fresh.rev,confirm:'UDGIV'});
+    filter='Godkendte';await loadRows(round,discipline);
+    alert(count+' resultatrækker er offentliggjort.');
+   });
+  };
+ }catch(e){if(box.open)$('summary').textContent=e.message}
+}
+let reserveRequest=0,reserveReady=false;
+function reserveMode(){
+ const create=$('reserveMode').value==='new';
+ $('reserveNew').hidden=!create;
+ $('reserveExisting').hidden=create;
+ $('reserveName').required=$('reserveClass').required=create;
+ $('reserveAthlete').required=!create;
+ $('reserveSave').disabled=!reserveReady||(!create&&!$('reserveAthlete').value);
+}
+async function reserveOptions(){
+ const seq=++reserveRequest;
+ reserveReady=false;reserveMode();
+ $('reserveStatus').textContent='Henter skytter fra holdets forening …';
+ $('reserveAthlete').replaceChildren(new Option('Vælg skytte',''));
+ try{
+  const result=await rpc({action:'reserve_options',hid:Number($('reserveTeam').value)});
+  if(seq!==reserveRequest||!$('reserveDialog').open)return;
+  $('reserveAthlete').append(...result.available.map(s=>new Option(s.name+(s.class?' · '+s.class:''),s.id)));
+  $('reserveClasses').replaceChildren(...result.classes.map(c=>new Option(c,c)));
+  $('reserveStatus').textContent=result.available.length?'':'Ingen tilgængelige eksisterende skytter på dette hold. Du kan oprette en ny skytte.';
+  reserveReady=true;reserveMode();
+ }catch(e){if(seq===reserveRequest)$('reserveStatus').textContent=e.message}
+}
+function openReserve(){
+ if(!state||state.released||working)return;
+ const teams=state.clubs.flatMap(c=>c.teams.map(t=>new Option(c.name+' · '+t.name,t.id)));
+ if(!teams.length)return;
+ $('reserveForm').reset();
+ $('reserveTeam').replaceChildren(...teams);
+ const club=state.clubs.find(c=>c.id===clubId);
+ if(club?.teams.length)$('reserveTeam').value=club.teams[0].id;
+ $('reserveScope').textContent=disc+' · Fra runde '+rn+' og resten af sæsonen';
+ $('reserveDialog').showModal();reserveOptions();
+}
+$('reserveMode').onchange=$('reserveAthlete').onchange=reserveMode;
+$('reserveTeam').onchange=reserveOptions;
+$('reserveCancel').onclick=()=>$('reserveDialog').close();
+$('reserveForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(!reserveReady||working)return;
+ working=true;
+ const hid=Number($('reserveTeam').value);
+ const club=state.clubs.find(c=>c.teams.some(t=>t.id===hid));
+ const person=$('reserveMode').value==='new'
+  ? {name:$('reserveName').value.trim(),class:$('reserveClass').value.trim()}
+  : {sk:Number($('reserveAthlete').value)};
+ const form=$('reserveForm'),fields=[...form.elements];
+ fields.forEach(element=>element.disabled=true);
+ $('reserveStatus').textContent='Gemmer …';
+ let saved=false;
+ try{
+  await rpc({action:'reserve_add',hid,...person});
+  saved=true;
+  $('reserveDialog').close();
+  filter='Foreninger';clubId=club.id;
+  await loadRows();
+  msg('Reserven er tilføjet holdkortet.');
+ }catch(error){
+  if(saved)msg('Reserven er gemt. Opdatér status for at se holdkortet.');
+  else $('reserveStatus').textContent=error.message;
+ }finally{
+  working=false;fields.forEach(element=>element.disabled=false);reserveMode();
+ }
+};
+async function renderAccess(){
+ const entries=await rpc({action:'access_list'});
+ const list=$('accessList');
+ list.replaceChildren();
+ for(const entry of entries){
+  const item=document.createElement('li'),identity=document.createElement('div'),email=document.createElement('strong');
+  email.textContent=entry.email;
+  const status=document.createElement('small');
+  status.textContent=entry.confirmed?'Konto bekræftet':'Afventer bekræftet konto';
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.textContent='Fjern adgang';
+  remove.setAttribute('aria-label','Fjern adgang for '+entry.email);
+  remove.onclick=()=>{if(confirm('Fjern turneringsadgang for '+entry.email+'?'))return changeAccess('access_revoke',entry.email)};
+  identity.append(email,status);item.append(identity,remove);list.append(item);
+ }
+ if(!entries.length){
+  const empty=document.createElement('li');empty.textContent='Der er endnu ingen tildelte mailadresser.';list.append(empty);
+ }
+}
+async function openAccess(){
+ if(!state?.can_manage_access||working)return;
+ $('accessList').replaceChildren();
+ $('accessStatus').textContent='Henter adgange …';
+ $('accessDialog').showModal();
+ try{await renderAccess();$('accessStatus').textContent=''}catch(e){$('accessStatus').textContent=e.message}
+}
+async function changeAccess(action,email){
+ if(working)return;
+ working=true;
+ const status=$('accessStatus');
+ status.textContent='Gemmer …';
+ let saved=false;
+ try{
+  await rpc({action,email});
+  saved=true;
+  if(action==='access_grant')$('accessForm').reset();
+  await renderAccess();
+  status.textContent=action==='access_grant'?'Adgangen er tildelt.':'Adgangen er fjernet.';
+ }catch(e){status.textContent=saved?'Ændringen er gemt. Åbn listen igen for at opdatere den.':e.message}
+ finally{working=false}
+}
+$('accessForm').onsubmit=e=>{e.preventDefault();changeAccess('access_grant',$('accessEmail').value.trim())};
+function clubAccessMode(){
+ const creating=$('clubAccessClub').value==='new';
+ $('clubAccessNameField').hidden=!creating;
+ $('clubAccessName').required=creating;
+}
+async function renderClubAccess(){
+ const {clubs,access}=await rpc({action:'club_access_list'});
+ const picker=$('clubAccessClub'),previous=picker.value;
+ picker.replaceChildren(new Option('Vælg en forening',''),...clubs.map(c=>new Option(c.name,c.id)),new Option('Opret ny forening','new'));
+ if(clubs.some(c=>String(c.id)===previous))picker.value=previous;
+ clubAccessMode();
+ const list=$('clubAccessList');
+ list.replaceChildren();
+ for(const entry of access){
+  const item=document.createElement('li'),identity=document.createElement('div'),name=document.createElement('strong');
+  name.textContent=entry.club;
+  const status=document.createElement('small');
+  status.textContent=entry.email+' · '+(entry.confirmed?'Konto bekræftet':'Afventer bekræftet konto');
+  const remove=document.createElement('button');
+  remove.type='button';remove.textContent='Fjern adgang';
+  remove.setAttribute('aria-label','Fjern foreningsadgang for '+entry.email);
+  remove.onclick=()=>{if(confirm('Fjern foreningsadgang for '+entry.email+'?'))return changeClubAccess({action:'club_access_revoke',email:entry.email})};
+  identity.append(name,status);item.append(identity,remove);list.append(item);
+ }
+ if(!access.length){
+  const empty=document.createElement('li');empty.textContent='Der er endnu ingen foreningskonti.';list.append(empty);
+ }
+}
+async function openClubAccess(){
+ if(!state?.can_manage_access||working)return;
+ const status=$('clubAccessStatus');
+ $('clubAccessForm').reset();$('clubAccessClub').replaceChildren();$('clubAccessList').replaceChildren();
+ clubAccessMode();
+ status.textContent='Henter foreninger …';
+ $('clubAccessDialog').showModal();
+ try{await renderClubAccess();status.textContent=''}catch(e){status.textContent=e.message}
+}
+async function changeClubAccess(payload){
+ if(working)return;
+ working=true;
+ const status=$('clubAccessStatus');
+ status.textContent='Gemmer …';
+ let saved=false;
+ try{
+  await rpc(payload);saved=true;
+  if(payload.action==='club_access_grant'){
+   $('clubAccessEmail').value='';$('clubAccessName').value='';
+  }
+  await renderClubAccess();
+  if(payload.club_name)await loadRows();
+  status.textContent=payload.action==='club_access_revoke'?'Adgangen er fjernet.':
+   'Adgang gemt. Kontaktpersonen kan oprette en konto, bekræfte sin mail og logge ind.';
+ }catch(e){status.textContent=saved?'Ændringen er gemt. Genåbn listen for at se den.':e.message}
+ finally{working=false}
+}
+$('clubAccessClub').onchange=clubAccessMode;
+$('clubAccessForm').onsubmit=e=>{
+ e.preventDefault();
+ const selected=$('clubAccessClub').value;
+ if(!selected)return;
+ const target=selected==='new'?{club_name:$('clubAccessName').value.trim()}:{club:Number(selected)};
+ changeClubAccess({action:'club_access_grant',email:$('clubAccessEmail').value.trim(),...target});
+};
+let directName;
+function directNameButton(sk){
+ return '<button type="button" onclick="openDirectName('+Number(sk)+')">Ret navn</button>';
+}
+function openDirectName(sk){
+ if(working)return;
+ const people=state.clubs.flatMap(c=>c.people);
+ const athlete=people.find(p=>p.sk===sk);
+ const row=state.rows.concat(state.missing).find(r=>r.sk===sk);
+ const before=athlete?.name||row?.n;
+ if(!before)return;
+ directName={sk,before};
+ $('directNameBefore').textContent='Nuværende navn · '+before;
+ $('directNameValue').value=before;
+ $('directNameStatus').textContent='';
+ $('directNameDialog').showModal();
+ $('directNameValue').select();
+}
+$('directNameForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(working||!directName)return;
+ const name=$('directNameValue').value.trim().replace(/\s+/g,' ');
+ if(name===directName.before){$('directNameStatus').textContent='Navnet er uændret.';return}
+ if(!confirm('Ret '+directName.before+' til '+name+'? Rettelsen bliver synlig med det samme.'))return;
+ working=true;
+ $('directNameSave').disabled=true;
+ let saved=false;
+ try{
+  await rpc({action:'name_direct',...directName,name});
+  saved=true;
+  $('directNameDialog').close();
+  await loadRows();
+  msg('Skyttens navn er rettet.');
+ }catch(error){
+  if(saved)msg('Navnet er rettet. Opdatér status for at se ændringen.');
+  else $('directNameStatus').textContent=error.message;
+ }finally{working=false;$('directNameSave').disabled=false}
+};
+async function renderNameReview(){
+ const entries=await rpc({action:'name_requests'});
+ const list=$('nameReviewList');
+ list.replaceChildren();
+ for(const entry of entries){
+  const card=document.createElement('article');
+  const name=document.createElement('strong');
+  name.textContent=entry.before+' → '+entry.after;
+  const detail=document.createElement('p');
+  detail.textContent=entry.club+' · '+entry.reason;
+  const approve=document.createElement('button'),reject=document.createElement('button');
+  approve.className='on';approve.textContent='Godkend navnerettelse';reject.textContent='Afvis';
+  approve.onclick=()=>{if(confirm('Ret navnet fra '+entry.before+' til '+entry.after+'?'))return reviewName(entry.id,true)};
+  reject.onclick=()=>reviewName(entry.id,false);
+  card.append(name,detail,approve,reject);list.append(card);
+ }
+ if(!entries.length)list.textContent='Ingen navnerettelser afventer godkendelse.';
+}
+async function openNameReview(){
+ if(working)return;
+ $('nameReviewList').replaceChildren();
+ $('nameReviewStatus').textContent='Henter forslag …';
+ $('nameReview').showModal();
+ try{await renderNameReview();$('nameReviewStatus').textContent=''}catch(e){$('nameReviewStatus').textContent=e.message}
+}
+async function reviewName(id,approve){
+ if(working)return;
+ working=true;
+ const status=$('nameReviewStatus');
+ status.textContent='Behandler forslaget …';
+ let saved=false;
+ try{
+  await rpc({action:approve?'name_approve':'name_reject',id});
+  saved=true;
+  await renderNameReview();
+  if(approve)await loadRows();
+  status.textContent=approve?'Navnet er rettet.':'Forslaget er afvist.';
+ }catch(e){status.textContent=saved?'Forslaget er behandlet. Genåbn listen for at se ændringen.':e.message}
+ finally{working=false}
+}
+function showLogin(){
+ $('body').replaceChildren();$('nav').replaceChildren();$('banner').textContent='';$('stamp').textContent='';
+ login();
+}
+async function restoreLogin(){
+ try{session=JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{}
+ if(!session?.access||!session?.refresh){showLogin();return}
+ msg('Gendanner login …');
+ try{await loadRows();msg('')}
+ catch(e){
+  if([401,403].includes(e.status))storeSession(null);
+  showLogin();
+  msg(e.message);
+ }
+}
+async function logout(){
+ if(working)return;
+ try{await request('auth/v1/logout?scope=local',{},true)}catch{}
+ finally{storeSession(null);location.replace(location.pathname+location.search)}
+}
+if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+restoreLogin();
+</script>
+<script>
+(() => {
+  const field = id => document.getElementById(id);
+  const escape = value => String(value ?? "").replace(/[&<>"']/g, char =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[char]);
+  const divisionName = name => name === "Senior" ? "Senior Division"
+    : name?.replace(/^(\d+) Division$/, "$1. division") || "Uden division";
+  const rounds = count => Array.from({length: count}, (_, i) => i + 1);
+  const unique = values => [...new Set(values)];
+  const group = (rows, key) => Map.groupBy(rows, row => row[key]);
+  const table = (headings, rows) => `<table><thead><tr>${headings.map(h => `<th>${escape(h)}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+  const row = (cells, style = "") => `<tr class="${style}">${cells.map(c => `<td>${escape(c)}</td>`).join("")}</tr>`;
+  const roundHeaders = count => rounds(count).map(n => "Runde " + n);
+  const roundWeeks = [46, 48, 50, 3, 5, 7, 10];
+  const pdfLogo = "data:image/webp;base64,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3UqTR6b/2yTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTp06dOnTbAA/v/ucoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD90s+KN2QzFwwe8ePYFmu/4OdqoeefD/YCvK8V9CUCFHAY8lpkxLup2RhxROwFCCEFqoBSEAgVZNJGTBC6mGKDQJ6u5QoyihTo75eINhwEb98ujw9S1M3I0wb9tPjHImmlOVV4AeFdIGUUB6kU6ZZjNiAtfKYBYnIUYO+n3SSVK+MnsMqoDnMzXYzTwuaA68LakCUANHAxIuAHxjnKmsbGWyCtfvuWaDkwlLqvCkXTNFqza78KzzLir7Qpzqbabb3Bn4jLj2sLtshfDDj+eRTOLj5eWHmTDHHEMpldXLIFemapmmnoNSDTy7gqGkWjEHxrfuX1Lvt/e+2wlzX+9Lewh//6+wUr57VBoCyg4Xq0d6h7AYWsxyNG8IZ2iMOGMCXLHwwn6cneml12I8HSN/6Kv+9zbHBjLS1faPYq3KIJBRKNKThai/UQDWnSHxkDvYrMmpBjx855X0wKJnM54cz+Vg9jwhLmuuBXP6Z2BZz6bvRxeEkPDHMvp6Vo94//3ujrK32zzX7/QijUrF6B1m2BnqmAKifnFFf9gC+nOsvo9igj6E1DvuPL8Lh86c+4AILIZGOFCgiEgLfvt9xH8GBwajR1DY9rA6m/w27gOweUxX5q1jyFf5bfm9mmsf08mlb88lpbKml0/R0VeWe8awKgYLiaSHjDXJLOLbUwij4eeUmUoUBatP1j1YFn1sNRUKbKq0mylzjmJSIu7anXjxcH2H5pPV1XQsSnoDZ6dbbfIsBS8cI8xCoJh1DF3LwB7zowIJ8ovJUGioVUTnZUTyEsZgV5YFoasIvs6Lwoqwx5sNAsbi9hK7bd/jS2LHfHNZLyd9G3V67XSLdVqaent3bQSRAa4+ACR8piBy5WAYMakNNQBHehMjsWpO5NcMzFcsZajUPUqKqjkAiomaHB55/VLWmZlIc1TdqxACslh65Uy9UJL2+KeHAPIClv8PmaL+FsuIhftek2/yODAMffFFrVh+nrWBNEuKR7zfzbsq6JrsTGjsPo1YXcO3in5ThYuEtLV/TcsaMEVtYDPoCJQpp3RslM6zVA1HNL8GYZNo6bSFlUMCNGZ2ABEOfPLfgdc1LjXmVwz4sQPikr407ZxU6qUMAyPcdjmaxHEgZFWQc2DZhCssFId/VZMozLPHmsMbrt+pQYoe6kYO7n1U1PHbqUH9fjPqgGch7A+fIhd61fXdxo3fvvhVGdQ6LSGHaciavRurD5lJNDAPvGHD+deuUpT4qAzi5nI6yWmttkM8LgqHKFpt5VPYOiFTykXc7N0gCbUUdEAp+LfgXBiYBgbjDpp2owMwD8sjQrNK4Rqx7IyUEnakmdmWw/8CrSUIb4Wg/pmqEnTxULOqTkO6AhZemAIPJ0cNSNVdYiu/jhlSROmayQZgxo2Qf/FfAZVfb/wjupra0KQ6hRYpfDsM9HaoqIrR/uHO/oXnec2Qho8D46S6gI/QRMEQ1/kHh2MkxMrgGorEFrc8Wit+SDOvtVZnhDgsc2Ifkoj2JnhJNKLZiBXzNy5wjz/r4R6u86c8wQfgQdhPD37adl52PXTUILqUe7vG/W2UeYfjd39HumcqOh0e/+IQiTfs79F11dMomtY1Jp7LpWbT0RpPqz3HI1s5O3P2/L4gI2IagXHerBWiiNNfbuURt1JHSQ/W8lnFDPC4k9LpFnQM9vJ2RX3BgVhYzkHLOrjuBatc+RPxg+VOh0JBwMjDuhbVoPyR9tiPjB/TGxs4kzqt/VFqSe+zjw+qiQ2n6PB2cgtNTYBNK6WmeExnrqE84kQZ8fEDarwsAtvL9Rkr+dwMptDd67UbZvnJrrcehUVX1iddePe3+7zeDCKoTyfmI315tkDU1N7BZn1wN2fyMlvH2d6g9Wx/V3tR6DMhsHj17P/igNblp2cSF9i8iVhia7GoaMjpSSKjgtPlYC9KCaVwiT2mMl9czJKRisWYu4q+n5ld7x/4SODDCNSU42n69oQdKu4sRB2Zx/pX/zf4lZ9+sbStuMKShdMuGadRP7HpmNaaAVYt70hrmJAGLSbhxkp4cRqLYxMD9AV6jsiqo9fQ/bp3lDDs2Hom9gsfy4VPmk2FrchQ3fIKe3kRqZ8/cgh2Lna95ipI7AspCZfkrMAyH68OBiiDD8AKs1pYTVRLHXnuxYu26U4XefFceunafHv+87sR2YlBy5iaOpmh3Cp0BrUVITEcQh4+fQS5w2IxrxU/6mKSKDwMbgg8uAahz30EHAE3DqrZNGaQw8nn/sEVr7td+o4/mVebDkb5ZSEHCBAPzsIr+/WJL+q+Q77OsDQ0+OFnoNTtPyWYGbUOFQOVblu1fkP4tR6P/8nhEecBXyiHyCMsKp7WlOtKPwJ76Dd0u+Bt+g/FwFQft7M/XT8L2eEPwRTn4QnVmnRePRVIyYnPcc2filSMPki55yIOe1pz1aDmkZsP/qHvHfmDSJxSeJQZMVVOHq7LY07Hh9CzJWlyOpsdDBEJido5ugQZRk5WMfpNwv+cADZJT4/cTvuLerdmOtAwiQKTBYNyRjllb8IdH/kZFD68kUXUMdBs65InH82mgtqP4cRLO1Xr2OhvZc7olyOImnoiZ8wh514T0v8IuAKyJ+8xdb86hhL6cz1WmdkuY+OFOpoT4oWDfDPT+MoGp8kNy5iF8RPd8FZIEjqGjEK0IyI53Pml8q6YmD5ARUkHizvygJyomrnmxM4mQtK7ybqJk80LD1uCm4CkL0eOSmUw4AfHcNikAPUY+NOgRtHb5n+bXODtTk1tr8LezZbW6rG50WctYPQL0j5ButHGmsKeeXT/Rutx+ckRry2zx1bS7qjRqcv6RQzxKAURn0w711PbAyw83f9pxR0FjzOAhTtYTZiHui/5xgeJdHBWFn01VHhweaG8CHeX5zKheOniqbqnS/JKx0O6gOsv0d/8y6Nvn4eTuOCsf7zL1Vk7lj+kqbmp9ePOptRDtb9iKhAJgTOyMmUbIMpB2/6DzQCKm9VXnro4Fbn4UH+VxTQ0v/YqCxDtiYhV6Up5y9JfkFZfocYJmm5OFwtHd//9Anm4sPR/64hsjNMfXS1/aRQJnnWlvPBeWm0QkfwbFW9UlCWGXB9SvyL4KBhUKj4BYhgk8l0jMFS8Bct97Z4N3EV38bPr3tbz94qY8JNaXiJF+T3PShj057tdKsFP/qm2+iIdc2sEnpR2kdwyg+jaD1XK+0uG1T1LuwuA5Nx1B/hzV42+fbobcovmcLcMtzW6MnefPClxXw20RlaKbKKrKlxUu3K8JdWXJpa59Mnaf6oLSNxh4WgDy0Hx4yJHTnk2OK879oU8tEHCcRYjIBpIHKDBSCRKvMlIvjYuJ6SFTO8iN999xmmpbpNZrLkoi5+qLvIp923t+UGgi+LV2d94sn9kC/afMTBCB4gABPFnlg9xQhMxWo0UMIYS1gySL1cq6mZ+CPHrkhrDM+pv4ikqUvtQW/Os8TE2VqKHilvyrgqfRqQSuAx1pDjxBKBij2isiUv0OlrAZ/Nj6EmPlpqiA2V4HQUz841RDKy/3aAYlOi/vn2EjZYfbjfU5uORZbpYERtAm5s7tCieq0CT08UTdw2Ov/gNVhAErw/+uw6zZUNS/o7HwCtKoc+beqc+iJO+7xG+9TtpM8eAibmqaSMzVnhlQdSbzFWgrnnjVTHffblDoMqt9PSPbLUQmfxqzhWXspnkKGWUdY6Y65i4j3dBQn9N+x+Nww5kS2mP7ujBUnobC5uYyl3p7c2j9ellxmWexp/vZjtyz3vw74q44eeR/YfMoH5hRn7Yp9Oq0H1K+4hhyHKyvywQIrIhruZl6Kn+Q/8fM+x11Nz/1YQ+1iYMGD9M5I1IveNaTs2IHqB5kVXOu3tr1lYVyq08vxOsUKIvRkX91/F6EpK2VWZmBf8DVuCbHojLb0ya/jcHoips2a7Ww+9xllDnnnLyeeQMGEhAtkRPjXWStkBTDuL1hSQQSQNr3zK//yQOUlOHJC030tjWPpzNTg1L9UhTeDQ1xu+so4NN8UL931Hv0/7iRwp2Uk9JHo4crnaMIvOsDeAG0RBu/PXZu/wO2oYCMCqabAOCGssvbbr0bjHohghc0jaUOIj+kTk/ILBAycUUzECcWbQirQouriE7aFIHBRb5NvpPD7M1YzhMR1rRvPyEbXSqliWruAt0SBh80Ayheo+lj6UEuFINzZfQxFeuaPzYrLuMCrO7FI4G4YdHOoSPgWARUleHg9edIlqPbBSYDJoj3/vZUt5unFP+VopZ599T/9OLEkQUMnaAh9irapUn/QS1R39L2Ln381PVeQiA41xYgvcAedgeXpBE2w2xC91UiPSMhF2/WXuFTnce+sDx4rzZhZMMNfCpF9/RRhyN89fUv6C+nYWFQFkjwfk4wOh5Hz1z34+81cdAgRTpRxDOXYCInK5kvht/Jlc07jJ8zV9iohTkzQS+oxH7qToVM5clIXIhdXAXwLhrhhVy6qOYxClOMiTG1WtIb0ckRI2fP/4TQq33bAcn9UEKfPzcSehvhZA2seO8aWi8nBCRuAq3Ru1PFyPZGRc8+LkWW4QbkSyf+B8C/cBvnGDAzzRRDdr26g53ZsxTFwoNAnch2Rhl8/Aa5avz6+a12N6tmMpYY5E4xfpNQIZIaT9I+nZ1sI/2CKgSnDyT34m83nhF6bVNzsg0Zr0geBtQjbRUjdWBbhn6dzHbXXl5vEmd+wDigmjOspvYslnWO86PaCXuNWInyTm5yM7rz5r/B0q/1wWS9kx7RnPL02Nhf1M3GJXk1UugJ1SaxuZgrE7ZiP94Y5wKimIKY2KY/bMKTaM9OhWPh3x0IIjZ8JpBvCbzltafziYJ9PtotjkUmZk5x5T8QuUc1TSmnMcAexNIo7SkMxDG2panefoDhTrZP6VfWOqWnH+ByMwJZMEvRsFVj1uzT/Y0TPwK7duZ3AVoO5wcIU3etLvEakxnrIAGc0c3pAwm4gLjZIxT48ecfUoRN1CE3tv0hKnttjAJdkTeA9GkhNi/8VrCpJH5W0zmpqNXNoJAWW21W7nFwwm+wlAReSm48FXnk6z50oZnuxgYt9PJFDDkTNvuQMYSEk7PgQ7L4WfGWDhqAhHPehKTQkAz0nasKoLakiZwjZX2SuyOtC+sCgDmI2+YW+VFnC03EnIqkBipflr7XtNBYOiN4GCLQnmf+IuWHBF41s+DKZw16qs22ZTQTET363orvsGnEcSrGxC+YFWhGaIDSuSwn51h8Etshl/ZFRylY8HWRTcgiHBrHXu9oNXtAWd5VX8TtTk/ycju4KMBnCmK/njcLQbrcRwxFJS8YBxcvZSZ7p9rG/zOVWIVNmAp9faZM7GQuachwN2NePQBUcuUXf5bE8o+GCqN1Ah6E7vQrxQ66OBXFkn4AvQK4w4XJ3sI55ci4nK+k8j8zZsDsgsWpyIzVkxYPmBimI2nmkUufklmpbCjmRfemAb7KWNGpnSrXNVCwFxzO/wsBJWROLqbUYjcjOewWEqzBh79/W8TMmdq6cGz2TFfU+Jx/QSpi/JIokS96XMCnhDR390z4q3CXDyZpBPA5IsXaA6s177eG2yFaWCxNMAjFC5AKw4OAUx8zg1PCRqK0TSxKbQnQvmIqpotz6UrP5V0b67TVHM7GY2jUI/JvkT+wUxmjDXMemNz2R03VnPiuXzJHiKpbiY40Fkiv5gpKpYjlPTRSU4BFT0j0hHpMzcFXV/pztcQh+xzLHsTq0oCz4kz9Q/hZD2kdI72M2WZ3wZ5R+ocNQ+WkvYYaAZRDRncWotM2+y37LrrcnMjJkXjQdxcnkeRpl9a16UwSp16fuQfrEW5lQmRXoVWl7i7FkOlL2djQiOSMlOcaJbRZKLpYrgmxR3CipCRicwGo4WQyYJfFWBnhbd30NPURjEwWvxHXT4diImYSdPrBs+Wa9AFiP6zEgwgzgCgl2GBo6GbNAp67i4oF3d8wvAdo5Qjvjoi38+DnCCkC06cKv30jzTA45eC1c1K3jdjxr1AAnTAAAUAANCX3zSzGkRzMy5xXiDQOA64oHe4tT2moiWfk3xODItvKYwQFTXRJhXo0cvzWAHqaU+hkRSg/KONuuQ+LvAW3z88LqBlgUhYSRA+gOQ/9X9+KaVvnRLGm5KeAu1DFF82MrxNMSd+IiIIc0TU8C11gIHgwqX2XonQf1QayBFPhoon0h7Kb3GXNQt1Oa+Kg4vrXCrep2WRTTKgf6cYragcc/BAGY5kSfrqa9sDRJmOFcmlUEnIDBiqrFJ96EAQoxlk9P1u5xf9ZZ+NlmZqL2Y9cPjwYiHxcKGDvNKZUqMr/g99bisYuVbJdGEGuhYctpAa6OZF6f4WLOi5Up8RUh2W1Obw2ZvRNoJ666xCjXmeWuF36ySAnTU1r89Vjs/fKZ0rnPwDmL6EB3TDcDeFG0uuutg1MQb7ByUwLUVkDnxaCIKz4BQmmz6S7mBjPWdiQe75I/8wHCDOTyf6j0IzEEEeAvd9bu9qIsYT/pQJlLocPF/ZnbkYJ74wnW5hAy2uwRPvxyeeBMNxNNY7BdkS2BGZnIVNv0chLKn4cIvdSFbTJ8z5aO3+OPGi2n2RHJPNmMcKdVNlB5tey1VVMfSuIiAJkNssX0KTP2pBE+jH08ei2mi/LPWhFmcqf4m54CYsx/Hytlh0FZYV1ZED6TfLd2DWda4qLzOk2MHckElak/y63g+YRu5wB0/l0yiA3QEOg7MN4hPuECdG1BiC6w9z6gv8dVN/cXn9x3yI+nZ4wVSbta9CwswCG8wPLrLr/1ZlQAQlrDmbb7+ey7ClT14mlSM+p2GU8h5gcznrY9AtcJ/HasLrSt58KYD60X+Jdke3S1MzEg7b8gFGQWUzjiVcdSnj/SDATFzhXvKBx8kImeVfm2rkygLyjLFQv8EldW0qLvcwVymMqzKmqhd7Zw9oMbl8z+lxMMtg3lyEqCgcYvqC2MZBVlOr6c8rDB81aY+Yd3QHKTidAsaziHOTwHw7T1HnUsd7FlpOD7zIJH3Wr42OLUV8xBTkiXrQ4l/i0/3rlQ6Q3xjn5/BvmWyZIdmRMikHu4ouxOWYu81YUUZpPdHtMqz/h6LGfnGNf/45iTSKNoksONKTkAAAHDCFhIdiTf+wj0v8pq6Jarvcm9UeLFjA+4UC+idiRxUwyufcjjHlmU5JAyeYt9mRa4FXkYX4fpCmDE5Vzw6c9ZTiJmVWk1CnJElWEhV6YirrB7wOlYRPlvlyogA+XKNrgsSe+enVbzvjUJlTt0ssAwQ68ecbxqNM+AvL2I8A+TI50gsxWCEUd35bbGCbxSCZzqvOGAG0EaTQY7sEUNZ0X7EcPc0ixo+Q0PspZlDSIAYV7OhZ2ZMFzcA9sO8oWTuPvpOecQIlDTQ4MRVCwa0sWLvwiXnD9eNy2U7pnUCo23dx0DYgvi0imUHwHd9dQ2+5CBHkmF52crU6CBXqXBtJWntXNMAkdBwUhtnJDXPeM+cYF2pUE0lYKrkiRaaOieA26iJMtOHwea7hEfNUZWq1ppcXI2CHWYtEXCTuR4iCYCtNYUrNLXzKiMcRQndN59M3FqJGADN2fiPL+bYanW2dWZLOW2lIum8Ep+9L7qndKKkkd/V9pBt6ZjD+ELnJOeMBL+IkWxoWJqHxBcEeiBnVUg0Ujep1FAu3Fayd3QHCbWiNfo0gY51ur/CQ7RL/PDw/j8Y4pA1fRgnIpExBxjdk64bDGcO1et7Si0QaoVlX2gkYc07kvy8mfnpECIaCaaFzbziT0688JanUv1bUe19nDpEE2SsTOIzHXsowC0xpFBtYrbs5mcmP3kI5OzGhaRMVT7Irg79W16NJbcYx6W1CggF0Cxz+q2YMyGCPVlvyM6IUXPiYeHqL/35d+x3yELs7zLgRISuoyKbne9RDGygLP4DV5O8qt9RZxe50YRyEpudZsIreMHejcpEv8GPV7zpyXBwfOtUQ4bPXjPHmhSHZaHbIlCocY9sM9jgFTYgNXtfYe9AtlabfGadtCwCZZ6XTO2IiheuXRrnbe+UzIxl++xvIScj0DP/LWMUtOlvFGQGiAF3obMiFRI34n+Hqiom+4Yfbl6Doz4E6UxGaeNbSxgKkAcfGCyLg77ipv2Z5674q6MqoeDd/5SQdCAC93C/fLlUsgfrqqgJhlBv68Y3l6soc2EL3v/dg5HF90qhusmsXSXbdCXNadS9AAMcWZMUxi2sa3qK+nO07Yr+MWgqjflqifqvKAvVYZCsas/5g4mvSIsaSWhP1a/A6lq5c0/VqqgCPNdG8A/SLY01Hc/97lqGgUwas39Ms3WsY/a7bnAru4pWGX6FUn/PhfEI4PbGdhxgDPXM4J4nwQLi99rTDv88tiJyXwSWiUHzl9hkvHf+TS+orc4QYpMz+qPykwHT+W++WwB2KjdpRH9mUhF3VKCeloDyE3+V9sC8wfowAN/Lh5941Yv1r5Sk0o3X/xHquk4HiiUvUbvheZ/5HJ+AVBu9Jg90hpZOoz9cssMeFaQKKcKJtpAY9Vg4xeSGzWKuGbfbOsUN2wlSz3aeB3pBTrzhRRcu5aCszjSJwDdPyTyHXzgJ/moBRtxDEXHzNIpqhVndmhDhsG+rD0HxVGymYyBg0r7ZcYQ0EVp6ipdOEwmnv27BJElHe/Bxac9JX1uArMwqfaILoiLmiWrUjzfN7qzbNRhMdH6J8AiR3H7NX3OtO+pwegxiLzRHxk0P1KE0Fn8gZyqPQ3GsTGiBaPKO4U6z6j43stDpa1GolGg+U8YNnh89bl4o2CClKQmGhGZbP/hzQW9luQCBv0NecpV9c+H0OE4AI8l1aTWDBEIDxrVYHlz0dDHqcx9e/8SLi1d9mY9yRFOCQASypEyr8C5QpYpo4uqZJKONSqRxKOKyj9Qnqsv+7IkzSX+jlPv65Gskz5YZP1H4aW6mNTKSDFWOnfUZBgTA94WsDZU4PA/aVvOQz/Nebk/W5U1nf6WfkijuJvvoPKnEZ0Yb/5Hm0P76+CyQU9SUWWQvO7eaxMp3yopG7YVg8RKB0FfhLBpYtlG36gg/aROOvrGjSfLeNG9dNH2Ueifzi0Akp3ZJOFQ+557da8m+GAWEIEEAx9wXzuVdntIQ7vBN0QOGcSsqX5C7NGWRprv1VKUTrTWy6H6DPAdEOPl2sdL6DydvCl9Q2w3AHL2Hyx1PnBjaePqff/2MMIDe4huQ8YIwWBYLPJFwJvGFGTKD4b8B56V34rqsuJ4ZexAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+  let season;
+
+  function report(type, discipline, division, selectedRound) {
+    const forDiscipline = rows => rows.filter(x => x.disciplin === discipline && (!division || x.division === division));
+    const matches = forDiscipline(season.kampe);
+    const standings = forDiscipline(season.stilling);
+    const scores = forDiscipline(season.holdscorer);
+    const divisions = unique([...standings, ...matches, ...scores].map(x => x.division));
+    const teamRounds = discipline === "15m Standard" ? 4 : 7;
+    const heading = (title, landscape, body, date = "") => `<article class="rapport ${landscape ? "liggende" : "staaende"}">
+      <header class="pdfhoved"><span class="pdfLogo"><img src="${pdfLogo}" alt="Skydesport Danmark"></span><div>ISSF Pistol Komité</div><h1>Danmarksturneringen ${escape(season.saeson)}</h1>
+      <h2>${escape(title)}</h2>${date ? `<p>${escape(date)}</p>` : ""}</header>${body}</article>`;
+    const updated = season.opdateret ? "Opdateret " + new Date(season.opdateret).toLocaleDateString("da-DK") : "";
+
+    function holdstilling() {
+      return divisions.map(name => {
+        const teams = standings.filter(x => x.division === name).sort((a, b) => a.placering - b.placering);
+        const divisionNumber = discipline === "10m Luft" ? Number(/^([1-4]) Division$/.exec(name)?.[1]) : 0;
+        const showPromotion = divisionNumber >= 2 && teams.length >= 3;
+        const showRelegation = divisionNumber >= 1 && divisionNumber <= 3 && teams.length >= 3;
+        const point = teams.some(x => x.med_point);
+        const source = point ? matches : scores;
+        const values = new Map(source.filter(x => x.division === name).map(x =>
+          [JSON.stringify([x.hold, x.runde]), point ? x.point : x.score]));
+        return `<section class="pdfgruppe"><h3>${escape(divisionName(name))}</h3>${table(
+          ["Hold", ...roundHeaders(teamRounds), "Total"], teams.map((team, index) => {
+            const marker = [showPromotion && index === 1 ? "oprykning" : "",
+              showRelegation && index === teams.length - 3 ? "nedrykning" : ""].filter(Boolean).join(" ");
+            return row([team.hold, ...rounds(teamRounds).map(n => values.get(JSON.stringify([team.hold, n]))),
+              point ? team.point : team.score], marker);
+          }))}</section>`;
+      }).join("");
+    }
+
+    function divisionSheet(name) {
+      const byMatch = matches.filter(x => x.division === name && x.runde === selectedRound);
+      const teams = byMatch.length ? byMatch : scores.filter(x => x.division === name && x.runde === selectedRound);
+      const shooters = group(season.taellere.filter(x => x.disciplin === discipline && x.runde === selectedRound), "hold");
+      const series = Math.max(0, ...teams.flatMap(team => (shooters.get(team.hold) || []).map(x => x.serier.length)));
+      const matchGroups = group(teams, "pulje");
+      const isGroup = name === "4 Division" || [...matchGroups.values()].some(teams => teams.length > 2);
+      const headings = ["Hold / skytte", ...rounds(series).map(n => "S" + n), "Sum", ...(byMatch.length ? ["Point"] : [])];
+      const teamRows = team => [row([team.hold, ...Array(series).fill(""), team.score,
+        ...(byMatch.length ? [team.point] : [])], "holdlinje"), ...(shooters.get(team.hold) || []).map(x =>
+        row([x.skytte, ...rounds(series).map(n => x.serier[n - 1]), x.total, ...(byMatch.length ? [""] : [])]))];
+      const cards = [...matchGroups].map(([label, groupTeams]) => `<section class="pdfgruppe">
+        ${label ? `<h3>${escape(label)}</h3>` : ""}
+        ${isGroup ? table(headings, groupTeams.flatMap(teamRows)) :
+          `<div class="tohold">${groupTeams.map(team => table(headings, teamRows(team))).join("")}</div>`}
+        </section>`).join("");
+      return heading(`${divisionName(name)} – holdresultater · Runde ${selectedRound}`, !isGroup,
+        `<div class="divisionsresultater">${cards || "<p>Ingen holdresultater i runden.</p>"}</div>`, updated);
+    }
+
+    function schedule() {
+      return unique(matches.map(x => x.runde)).sort((a,b) => a-b).map(n => {
+        const sections = divisions.map(name => {
+          const teams = matches.filter(x => x.division === name && x.runde === n);
+          if (!teams.length) return "";
+          const rows = [...group(teams, "pulje")].flatMap(([label, entries]) =>
+            [row([label, "", ""], "holdlinje"), ...entries.map(x => row([x.hold, x.score, x.point]))]);
+          return `<section class="pdfgruppe"><h3>${escape(divisionName(name))}</h3>${table(["Hold", "Score", "Point"], rows)}</section>`;
+        });
+        return heading(`Divisions- og kampoversigt · Runde ${n}${roundWeeks[n-1] ? " · Uge " + roundWeeks[n-1] : ""}`,
+          true, `<div class="kampprogram">${sections.join("")}</div>`);
+      }).join("");
+    }
+
+    function individual() {
+      const groups = group(season.individuel.filter(x => x.disciplin === discipline), "klasse");
+      return `<div class="individuelt">${[...groups].map(([name, entries]) => `<section class="pdfgruppe"><h3>${escape(name)}</h3>${table(
+        ["Plac.", "Navn", "Forening", ...roundHeaders(7), "Total"], entries.map(x =>
+          row([x.placering, x.navn, x.forening, ...rounds(7).map(n => x.runder[n - 1]), x.total])))}</section>`).join("")}</div>`;
+    }
+
+    if (type === "division") return divisions.map(divisionSheet).join("");
+    if (type === "program") return schedule();
+    if (type === "hold") return heading(`${discipline} – holdstilling`, false, `<div class="holdstilling">${holdstilling()}</div>`, updated);
+    const standard = discipline === "15m Standard";
+    return heading(`${discipline} – individuel resultatliste`, true, individual(), updated) +
+      (standard && standings.length ? heading("15 m standardpistol – holdkonkurrence", true, `<div class="holdstilling">${holdstilling()}</div>`, updated) : "");
+  }
+
+  function updateOptions() {
+    const discipline = field("pdfDisciplin").value;
+    const type = field("pdfIndhold").value;
+    const divisions = unique([...season.stilling, ...season.kampe, ...season.holdscorer]
+      .filter(x => x.disciplin === discipline).map(x => x.division));
+    const divisionPicker = field("pdfDivision");
+    const previous = divisionPicker.value;
+    divisionPicker.replaceChildren(new Option("Alle divisioner", ""), ...divisions.map(d => new Option(divisionName(d), d)));
+    if (divisions.includes(previous)) divisionPicker.value = previous;
+    field("pdfDivisionValg").hidden = !["division", "hold"].includes(type);
+    field("pdfPrint").disabled = savingSet || (type === "program"
+      ? !season.kampe.some(x => x.disciplin === discipline)
+      : ["division", "hold"].includes(type) && !divisions.length);
+  }
+
+  window.aabnPdf = async () => {
+    if (savingSet) return;
+    field("pdfPrint").disabled = true;
+    field("pdfZip").disabled = true;
+    field("pdfStatus").textContent = "Henter offentliggjorte resultater …";
+    field("pdfValg").showModal();
+    try {
+      season = await request("rest/v1/rpc/hent_resultater", {p_saeson:"2026/2027"});
+      field("pdfDisciplin").replaceChildren(...season.discipliner.map(d => new Option(d, d)));
+      if (season.discipliner.includes(disc)) field("pdfDisciplin").value = disc;
+      field("pdfRunde").replaceChildren(...rounds(7).map(n => new Option("Runde " + n, n)));
+      field("pdfRunde").value = String(rn);
+      updateOptions();
+      field("pdfZip").disabled = !season.discipliner.length;
+      field("pdfStatus").textContent = "";
+    } catch (error) {
+      field("pdfStatus").textContent = error.message;
+    }
+  };
+  const scripts = [
+    ["jspdf@3.0.4/dist/jspdf.umd.min.js", "5D+9rOA7QhIVVlbglgjfeZ3vcuDz3a+TTrJbV3qiZqHpkTOTowdlTqQXF8E8pw/j"],
+    ["jszip@3.10.1/dist/jszip.min.js", "+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"]
+  ];
+  let zipTools, savingSet = false;
+  function loadZipTools() {
+    zipTools ??= Promise.all(scripts.map(([path, integrity]) => new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/" + path;
+      script.integrity = "sha384-" + integrity;
+      script.crossOrigin = "anonymous";
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(Error("PDF-værktøjerne kunne ikke indlæses.")); };
+      document.head.append(script);
+    }))).catch(error => { zipTools = undefined; throw error; });
+    return zipTools;
+  }
+
+  function packageReports(round) {
+    const air = "10m Luft";
+    const divisions = unique(season.kampe.filter(x => x.disciplin === air && x.runde === round).map(x => x.division));
+    const files = divisions.map(d => [divisionName(d) + " – Runde " + round, "division", air, d]);
+    if (season.stilling.some(x => x.disciplin === air)) files.push(["10m Holdstilling", "hold", air, ""]);
+    for (const [discipline, name] of [[air, "10m Individuelt"], ["15m Standard", "15m Standard"],
+      ["15m Fri", "15m Fri Individuelt"], ["15m Grov", "15m Grov Individuelt"]]) {
+      if (season.individuel.some(x => x.disciplin === discipline) ||
+          discipline === "15m Standard" && season.stilling.some(x => x.disciplin === discipline)) {
+        files.push([name, "individuel", discipline, ""]);
+      }
+    }
+    if (season.kampe.some(x => x.disciplin === air)) files.push(["Divisions- og kampoversigt", "program", air, ""]);
+    return files;
+  }
+
+  let pdfFonts;
+  function loadPdfFonts() {
+    pdfFonts ??= fetch("pdf-fonts.json").then(response => {
+      if (!response.ok) throw Error("PDF-skrifttypen kunne ikke hentes.");
+      return response.json();
+    }).then(fonts => Promise.all(["regular", "bold"].map(async weight => {
+      const gzip = Uint8Array.from(atob(fonts[weight]), char => char.charCodeAt(0));
+      const stream = new Blob([gzip]).stream().pipeThrough(new DecompressionStream("gzip"));
+      const data = await new Response(stream).arrayBuffer();
+      const face = new FontFace("Tournament PDF", data, {weight: weight === "bold" ? "700" : "400"});
+      document.fonts.add(await face.load());
+      return [weight, new Uint8Array(data)];
+    }))).catch(error => { pdfFonts = undefined; throw error; });
+    return pdfFonts;
+  }
+
+  function measurePdfSheet(sheet, bounds) {
+    const box = rect => ({
+      x: rect.left - bounds.left, y: rect.top - bounds.top, w: rect.width, h: rect.height
+    });
+    const rgb = value => {
+      const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(value);
+      return match && (match[4] === undefined || Number(match[4]) > 0) ? match.slice(1, 4).map(Number) : null;
+    };
+    const elements = [...sheet.querySelectorAll("header, h1, h2, h3, section, table, tr, th, td")];
+    const blocks = elements.map(element => {
+      const css = getComputedStyle(element);
+      return {...box(element.getBoundingClientRect()), fill:rgb(css.backgroundColor),
+        radius:parseFloat(css.borderTopLeftRadius) || 0,
+        outline:rgb(css.outlineColor), outlineWidth:css.outlineStyle === "solid" ? parseFloat(css.outlineWidth) || 0 : 0,
+        border:rgb(css.borderBottomColor), borderWidth:css.borderBottomStyle === "solid" ? parseFloat(css.borderBottomWidth) || 0 : 0};
+    });
+    const lines = [];
+    const metrics = document.createElement("canvas").getContext("2d");
+    const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.data.trim()) continue;
+      const css = getComputedStyle(node.parentElement);
+      const bold = Number(css.fontWeight) >= 600;
+      const size = parseFloat(css.fontSize);
+      metrics.font = `${bold ? 700 : 400} ${size}px "Tournament PDF"`;
+      const {fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent} = metrics.measureText("Hg");
+      const addLine = (text, rect) => {
+        if (!text.trim()) return;
+        const {x,y,w,h} = box(rect);
+        lines.push({text, x, y, w, h, baseline:y + (h + ascent - descent) / 2,
+          size, bold, color:rgb(css.color) || [0,0,0]});
+      };
+      range.selectNodeContents(node);
+      const rects = range.getClientRects();
+      if (rects.length === 1) {
+        addLine(node.data, rects[0]);
+        continue;
+      }
+      let start = 0, top;
+      for (let end = 0; end < node.length; end++) {
+        range.setStart(node,end);
+        range.setEnd(node,end + 1);
+        const rect = range.getBoundingClientRect();
+        if (top !== undefined && Math.abs(rect.top - top) > 0.5) {
+          range.setStart(node,start);
+          range.setEnd(node,end);
+          addLine(node.data.slice(start,end),range.getBoundingClientRect());
+          start = end;
+        }
+        top = rect.top;
+      }
+      range.setStart(node,start);
+      range.setEnd(node,node.length);
+      addLine(node.data.slice(start),range.getBoundingClientRect());
+    }
+    const logo = sheet.querySelector(".pdfLogo");
+    const image = logo.querySelector("img");
+    const visible = logo.getBoundingClientRect(), full = image.getBoundingClientRect();
+    const crop = document.createElement("canvas");
+    const ratio = image.naturalWidth / full.width;
+    crop.width = Math.round(visible.width * ratio);
+    crop.height = Math.round(visible.height * ratio);
+    crop.getContext("2d").drawImage(image, (visible.left - full.left) * ratio, (visible.top - full.top) * ratio,
+      visible.width * ratio, visible.height * ratio, 0, 0, crop.width, crop.height);
+    return {blocks, lines, logo:{...box(visible), image:crop.toDataURL("image/png")}};
+  }
+
+  function drawPdfPage(pdf, layout, start, end, scale, marginY, width) {
+    const x = value => 10 + value * scale;
+    const y = value => marginY + (value - start) * scale;
+    const visible = block => block.y < end && block.y + block.h > start;
+    const blocks = layout.blocks.filter(visible);
+    const rectangle = (block, kind) => {
+      const radius = Math.min(block.radius, block.w / 2, block.h / 2) * scale;
+      if (radius) pdf.roundedRect(x(block.x),y(block.y),block.w*scale,block.h*scale,radius,radius,kind);
+      else pdf.rect(x(block.x),y(block.y),block.w*scale,block.h*scale,kind);
+    };
+    pdf.saveGraphicsState();
+    pdf.rect(9.8,marginY - 0.2,width + 0.4,(end-start)*scale + 0.4,null).clip().discardPath();
+    for (const block of blocks) {
+      if (block.fill) {
+        pdf.setFillColor(...block.fill);
+        rectangle(block,"F");
+      }
+    }
+    for (const block of blocks) {
+      if (block.outline && block.outlineWidth) {
+        pdf.setDrawColor(...block.outline).setLineWidth(block.outlineWidth*scale);
+        rectangle(block,"S");
+      }
+      if (block.border && block.borderWidth) {
+        pdf.setDrawColor(...block.border).setLineWidth(block.borderWidth*scale);
+        const bottom = y(block.y + block.h - block.borderWidth / 2);
+        pdf.line(x(block.x),bottom,x(block.x + block.w),bottom);
+      }
+    }
+    if (visible(layout.logo)) {
+      const {x:left,y:top,w,h,image} = layout.logo;
+      pdf.addImage(image,"PNG",x(left),y(top),w*scale,h*scale);
+    }
+    for (const line of layout.lines) {
+      if (line.baseline < start || line.baseline >= end) continue;
+      pdf.setFont("TournamentPDF",line.bold ? "bold" : "normal");
+      pdf.setFontSize(line.size * scale * 72 / 25.4);
+      pdf.setTextColor(...line.color);
+      pdf.text(line.text,x(line.x),y(line.baseline));
+    }
+    pdf.restoreGraphicsState();
+  }
+
+  async function renderPdf(root, individualLimit, fonts) {
+    let pdf;
+    for (const sheet of root.querySelectorAll(".rapport")) {
+      const landscape = sheet.classList.contains("liggende");
+      const orientation = landscape ? "landscape" : "portrait";
+      const width = landscape ? 277 : 190;
+      const marginY = landscape ? 8 : 9;
+      const height = (landscape ? 210 : 297) - 2 * marginY;
+      const bounds = sheet.getBoundingClientRect();
+      const layout = measurePdfSheet(sheet, bounds);
+      const nativePagePixels = Math.floor(height * bounds.width / width);
+      const total = Math.ceil(bounds.height);
+      const individual = sheet.querySelector(".individuelt");
+      const cuts = individual ? [...individual.querySelectorAll("tbody tr")].map(row =>
+        Math.ceil(row.getBoundingClientRect().bottom - bounds.top)) : [];
+      const split = pagePixels => {
+        const pages = [];
+        let start = 0;
+        while (start < total) {
+          const limit = start + pagePixels;
+          const end = individual && total > limit
+            ? cuts.findLast(y => y > start && y <= limit) ?? limit : total;
+          pages.push([start, end]);
+          start = end;
+        }
+        return pages;
+      };
+      let pages = split(nativePagePixels);
+      if (individual && pages.length > individualLimit) {
+        let low = nativePagePixels + 1, high = total;
+        while (low < high) {
+          const mid = Math.floor((low + high) / 2);
+          if (split(mid).length <= individualLimit) high = mid;
+          else low = mid + 1;
+        }
+        pages = split(low);
+      }
+      const longest = Math.max(...pages.map(([start, end]) => end - start));
+      const drawWidth = Math.min(width, height * bounds.width / longest);
+      for (const [start, end] of pages) {
+        if (pdf) pdf.addPage("a4", orientation);
+        else {
+          pdf = new window.jspdf.jsPDF({orientation, format: "a4", unit: "mm", compress: true, putOnlyUsedFonts: true});
+          for (const [weight, bytes] of fonts) {
+            const filename = weight + ".ttf";
+            let binary = "";
+            for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i,i + 8192));
+            pdf.addFileToVFS(filename, btoa(binary));
+            pdf.addFont(filename, "TournamentPDF", weight === "bold" ? "bold" : "normal");
+          }
+        }
+        drawPdfPage(pdf, layout, start, end, drawWidth / bounds.width, marginY, drawWidth);
+      }
+    }
+    return pdf.output("arraybuffer");
+  }
+
+  field("pdfZip").addEventListener("click", async () => {
+    const round = Number(field("pdfRunde").value);
+    const files = packageReports(round);
+    if (!files.length) {
+      field("pdfStatus").textContent = "Ingen resultater at gemme.";
+      return;
+    }
+    const root = field("pdfArk");
+    savingSet = true;
+    field("pdfZip").disabled = field("pdfPrint").disabled = true;
+    field("pdfStatus").textContent = "Klargør PDF-værktøjer …";
+    try {
+      const [, fonts] = await Promise.all([loadZipTools(), loadPdfFonts()]);
+      const zip = new window.JSZip();
+      for (const [index, [name, type, discipline, division]] of files.entries()) {
+        if (!field("pdfValg").open) return;
+        field("pdfStatus").textContent = `Danner PDF ${index + 1} af ${files.length} · ${name}`;
+        root.innerHTML = report(type, discipline, division, round);
+        root.classList.add("pdf-pakke");
+        await Promise.all([...root.querySelectorAll(".pdfLogo img")].map(img => img.decode()));
+        zip.file(name + ".pdf", await renderPdf(root, discipline === "10m Luft" ? 4 : 1, fonts));
+      }
+      if (!field("pdfValg").open) return;
+      const url = URL.createObjectURL(await zip.generateAsync({type:"blob"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Danmarksturneringen-${season.saeson.replace("/", "-")}-Runde-${round}.zip`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      field("pdfStatus").textContent = `Sættet med ${files.length} PDF’er er klar.`;
+    } catch (error) {
+      field("pdfStatus").textContent = "Sættet kunne ikke gemmes. " + error.message;
+    } finally {
+      root.classList.remove("pdf-pakke");
+      root.replaceChildren();
+      savingSet = false;
+      field("pdfZip").disabled = false;
+      updateOptions();
+    }
+  });
+
+  field("pdfDisciplin").addEventListener("change", updateOptions);
+  field("pdfIndhold").addEventListener("change", updateOptions);
+  field("pdfPrint").addEventListener("click", async () => {
+    const html = report(field("pdfIndhold").value, field("pdfDisciplin").value,
+      field("pdfDivisionValg").hidden ? "" : field("pdfDivision").value, Number(field("pdfRunde").value));
+    if (!html) {
+      field("pdfStatus").textContent = "Ingen resultater i det valgte udvalg.";
+      return;
+    }
+    field("pdfArk").innerHTML = html;
+    field("pdfPrint").disabled = true;
+    try {
+      await Promise.all([...field("pdfArk").querySelectorAll(".pdfLogo img")].map(img => img.decode()));
+      if (!field("pdfValg").open) return;
+      field("pdfValg").close();
+      document.body.classList.add("pdf-aktiv");
+      window.print();
+    } catch {
+      field("pdfStatus").textContent = "Logoet kunne ikke klargøres til udskrift.";
+    } finally {
+      document.body.classList.remove("pdf-aktiv");
+      field("pdfPrint").disabled = false;
+    }
+  });
+})();
+</script>

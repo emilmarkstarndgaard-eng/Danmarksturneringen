@@ -3,16 +3,16 @@
   const clubKey=params.get('f') || new URLSearchParams(location.search).get('f');
   if (clubKey) {
     history.replaceState(null, '', location.pathname);
-    location.replace('./forening.html#f='+encodeURIComponent(clubKey));
+    location.replace('/forening/#f='+encodeURIComponent(clubKey));
     return;
   }
-  if (params.get('type') !== 'signup') { location.replace('./resultater.html'); return; }
+  if (params.get('type') !== 'signup') { location.replace('/live/'); return; }
   // Routing only. The admin page requires a fresh login and server-side authorization.
   try {
     const part = params.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
     const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')));
     if (claims.iss !== 'https://woowctivebukuxuchxkr.supabase.co/auth/v1') throw Error('Ukendt login');
     history.replaceState(null, '', location.pathname);
-    location.replace(claims.user_metadata?.portal==='forening'?'./forening.html':'./runde3-admin.html');
-  } catch { location.replace('./resultater.html'); }
-})();</script><main><h1>Danmarksturneringen</h1><p><a href="./resultater.html">Se resultater og stillinger</a></p></main></html>
+    location.replace(claims.user_metadata?.portal==='forening'?'/forening/':'/admin/');
+  } catch { location.replace('/live/'); }
+})();</script><main><h1>Danmarksturneringen</h1><p><a href="/live/">Se resultater og stillinger</a></p></main></html>
