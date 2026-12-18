@@ -61,6 +61,10 @@
   .login-actions { display:flex;gap:8px;flex-wrap:wrap; }
   .intro { color:#41536b;line-height:1.55; }
   #logout { margin-left:8px; }
+  #nameDialog {width:min(480px,94vw);border:1px solid #dbe4ed;border-radius:12px;padding:22px}
+  #nameDialog label {display:block;margin:12px 0}
+  #nameDialog :is(input,textarea) {display:block;width:100%;margin-top:5px;padding:8px;font:inherit}
+  .name-link {padding:2px 0;background:none;color:var(--navy);font-size:.8rem;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -116,6 +120,18 @@
     </div>
   </section>
 </main>
+<dialog id="nameDialog" aria-labelledby="nameTitle">
+ <form id="nameForm">
+  <h2 id="nameTitle">Foreslå navnerettelse</h2>
+  <p>Nuværende navn <strong id="nameBefore"></strong></p>
+  <label>Korrekt fulde navn<input id="nameProposed" maxlength="120" required></label>
+  <label>Begrundelse<textarea id="nameReason" maxlength="300" required rows="2"></textarea></label>
+  <p>En administrator gennemgår forslaget, før navnet ændres.</p>
+  <p id="nameStatus" role="status"></p>
+  <button class="primaer" type="submit" id="nameSend">Send forslag</button>
+  <button class="sekundaer" type="button" id="nameClose">Luk</button>
+ </form>
+</dialog>
 
 <script src="config.js"></script>
 <script>
@@ -236,6 +252,16 @@
       if (!medHold && rw.paa_hold) info.push("holdskytte på " + rw.paa_hold);
       if (!medHold) info.push(rw.antal + " serier");
       if (info.length) { const sm = document.createElement("div"); sm.style.cssText = "font-size:.8rem;color:#666"; sm.textContent = info.join(" · "); tdN.appendChild(sm); }
+      if (!token && session) {
+        const correction = document.createElement("button");
+        correction.className = "name-link";
+        correction.type = "button";
+        correction.textContent = "Foreslå navnerettelse";
+        correction.setAttribute("aria-label", "Foreslå navnerettelse for " + rw.navn);
+        const line = document.createElement("div");
+        correction.onclick = () => proposeName(rw);
+        line.append(correction); tdN.append(line);
+      }
       tr.appendChild(tdN);
       const [st, kl] = statusInfo(rw);
       const tdS = document.createElement("td"); const sp = document.createElement("span");
@@ -470,6 +496,29 @@
       besked(e.message + (token ? ". Kontrollér at du har brugt hele indberetningslinket." : ""), "err");
     }
   }
+
+  let nameShooter;
+  function proposeName(row) {
+    nameShooter = row.skytte_id;
+    $("nameForm").reset();
+    $("nameBefore").textContent = row.navn;
+    $("nameProposed").value = row.navn;
+    $("nameStatus").textContent = "";
+    $("nameDialog").showModal();
+  }
+  $("nameClose").onclick = () => $("nameDialog").close();
+  $("nameForm").onsubmit = async e => {
+    e.preventDefault();
+    const button = $("nameSend");
+    button.disabled = true;
+    try {
+      await rpc("dkt_club_name_request", {p:{action:"submit",sk:nameShooter,name:$("nameProposed").value.trim(),reason:$("nameReason").value.trim()}});
+      $("nameDialog").close();
+      besked("Navnerettelsen er sendt til godkendelse.", "ok");
+    } catch (error) {
+      $("nameStatus").textContent = error.message;
+    } finally { button.disabled = false; }
+  };
 
   $("loginForm").onsubmit = async event => {
     event.preventDefault();
