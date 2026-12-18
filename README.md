@@ -18,7 +18,9 @@ Vælg en disciplin og den runde, hvor reserven skal kunne bruges. Klik **Tilføj
 
 ## Overdragelse
 
-Administratoradgang kontrolleres i Supabase, hvor administratorfunktionen `public.dkt3` i dag er knyttet til den godkendte turneringskonto. Ved et personskifte skal projektets Supabase-ansvarlige godkende den nye konto og opdatere adgangskontrollen. Stien `runde3-admin.html` er adgangsvejen for både nye og eksisterende adminlinks og bruges på tværs af runder.
+Ejeren kan vælge **Turneringsadgang** i admin og tildele adgang til en mailadresse. Personen opretter sig med den adresse, bekræfter sin mail og logger derefter ind fra resultatsiden. Tildelte konti kan behandle turneringen, og ejeren kan fjerne deres adgang fra samme panel. Overførsel af selve ejerrollen håndteres af projektets Supabase-ansvarlige.
+
+Login bevares ved genindlæsning i samme browserfane. Brug **Log ud** på en delt computer. Stien `runde3-admin.html` er adgangsvejen for både nye og eksisterende adminlinks og bruges på tværs af runder.
 
 ## Teknisk oversigt
 
