@@ -14,6 +14,12 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   @media print {
     body.pdf-aktiv > :not(#pdfArk) { display:none !important; }
     body.pdf-aktiv #pdfArk { display:block; font:8pt/1.15 system-ui; color:#152435; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  }
+  #pdfArk.pdf-pakke { display:block;position:fixed;left:-1200px;top:0;width:277mm;background:white;font:8pt/1.15 system-ui;color:#152435; }
+  #pdfArk.pdf-pakke .staaende { width:190mm; }
+  #pdfArk.pdf-pakke .liggende { width:277mm; }
+  #pdfArk.pdf-pakke .pdfgruppe { outline:0;box-shadow:inset 0 0 0 1px #b9c9d8; }
+  #pdfArk.pdf-pakke .tohold > table { outline:0;box-shadow:inset 0 0 0 1px #d5dfe8; }
     #pdfArk .rapport + .rapport { break-before:page; }
     #pdfArk .staaende { page:pdfStaaende; }
     #pdfArk .liggende { page:pdfLiggende; }
@@ -31,7 +37,7 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk .tohold th:first-child { border-top-left-radius:1.2mm; }
     #pdfArk .tohold th:last-child { border-top-right-radius:1.2mm; }
     #pdfArk h3 { font-size:8pt; margin:0; padding:0.65mm 1mm; color:white; background:#244b75; break-after:avoid; }
-    #pdfArk table { width:100%;border-collapse:collapse;line-height:inherit; }
+    #pdfArk table { width:100%;border-collapse:collapse;font-size:inherit;line-height:inherit; }
     #pdfArk :is(th,td) { font-size:inherit;padding:0.4mm 0.8mm;border:0;border-bottom:0.2mm solid #dfe6ee;white-space:normal;text-align:right; }
     #pdfArk :is(th,td):first-child { text-align:left; }
     #pdfArk th { background:#e3edf8;color:#142e51; }
@@ -43,7 +49,6 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk .kampprogram { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm 4mm;align-items:start; }
     #pdfArk .individuelt :is(th,td):nth-child(2), #pdfArk .individuelt :is(th,td):nth-child(3) { text-align:left; }
     #pdfArk thead { display:table-header-group; }
-  }
 </style>
 <header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
@@ -59,8 +64,8 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     <option value="individuel">Individuel resultatliste</option>
     <option value="program">Divisions- og kampprogram</option>
   </select></label>
-  <label id="pdfRundeValg">Runde <select id="pdfRunde"></select></label>
-  <p><button value="luk">Annuller</button> <button id="pdfPrint" type="button">Åbn udskrift</button></p>
+  <label id="pdfRundeValg">Runde for divisionsresultater og sæt <select id="pdfRunde"></select></label>
+  <p><button value="luk">Annuller</button> <button id="pdfPrint" type="button">Åbn udskrift</button> <button id="pdfZip" type="button" disabled>Gem sæt</button></p>
   <p id="pdfStatus" role="status"></p>
 </form>
 </dialog>
@@ -346,14 +351,15 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
     divisionPicker.replaceChildren(new Option("Alle divisioner", ""), ...divisions.map(d => new Option(divisionName(d), d)));
     if (divisions.includes(previous)) divisionPicker.value = previous;
     field("pdfDivisionValg").hidden = !["division", "hold"].includes(type);
-    field("pdfRundeValg").hidden = type !== "division";
-    field("pdfPrint").disabled = type === "program"
+    field("pdfPrint").disabled = savingSet || (type === "program"
       ? !season.kampe.some(x => x.disciplin === discipline)
-      : ["division", "hold"].includes(type) && !divisions.length;
+      : ["division", "hold"].includes(type) && !divisions.length);
   }
 
   window.aabnPdf = async () => {
+    if (savingSet) return;
     field("pdfPrint").disabled = true;
+    field("pdfZip").disabled = true;
     field("pdfStatus").textContent = "Henter offentliggjorte resultater …";
     field("pdfValg").showModal();
     try {
@@ -363,11 +369,124 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
       field("pdfRunde").replaceChildren(...rounds(7).map(n => new Option("Runde " + n, n)));
       field("pdfRunde").value = String(rn);
       updateOptions();
+      field("pdfZip").disabled = !season.discipliner.length;
       field("pdfStatus").textContent = "";
     } catch (error) {
       field("pdfStatus").textContent = error.message;
     }
   };
+  const scripts = [
+    ["html2canvas@1.4.1/dist/html2canvas.min.js", "ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H"],
+    ["jspdf@3.0.4/dist/jspdf.umd.min.js", "5D+9rOA7QhIVVlbglgjfeZ3vcuDz3a+TTrJbV3qiZqHpkTOTowdlTqQXF8E8pw/j"],
+    ["jszip@3.10.1/dist/jszip.min.js", "+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG"]
+  ];
+  let zipTools, savingSet = false;
+  function loadZipTools() {
+    zipTools ??= Promise.all(scripts.map(([path, integrity]) => new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/" + path;
+      script.integrity = "sha384-" + integrity;
+      script.crossOrigin = "anonymous";
+      script.onload = resolve;
+      script.onerror = () => { script.remove(); reject(Error("PDF-værktøjerne kunne ikke indlæses.")); };
+      document.head.append(script);
+    }))).catch(error => { zipTools = undefined; throw error; });
+    return zipTools;
+  }
+
+  function packageReports(round) {
+    const air = "10m Luft";
+    const divisions = unique(season.kampe.filter(x => x.disciplin === air && x.runde === round).map(x => x.division));
+    const files = divisions.map(d => [divisionName(d) + " – Runde " + round, "division", air, d]);
+    if (season.stilling.some(x => x.disciplin === air)) files.push(["10m Holdstilling", "hold", air, ""]);
+    for (const [discipline, name] of [[air, "10m Individuelt"], ["15m Standard", "15m Standard"],
+      ["15m Fri", "15m Fri Individuelt"], ["15m Grov", "15m Grov Individuelt"]]) {
+      if (season.individuel.some(x => x.disciplin === discipline) ||
+          discipline === "15m Standard" && season.stilling.some(x => x.disciplin === discipline)) {
+        files.push([name, "individuel", discipline, ""]);
+      }
+    }
+    if (season.kampe.some(x => x.disciplin === air)) files.push(["Divisions- og kampoversigt", "program", air, ""]);
+    return files;
+  }
+
+  async function renderPdf(root) {
+    let pdf;
+    for (const sheet of root.querySelectorAll(".rapport")) {
+      const landscape = sheet.classList.contains("liggende");
+      const orientation = landscape ? "landscape" : "portrait";
+      const width = landscape ? 277 : 190;
+      const marginY = landscape ? 8 : 9;
+      const height = (landscape ? 210 : 297) - 2 * marginY;
+      const bounds = sheet.getBoundingClientRect();
+      const pagePixels = Math.floor(height * bounds.width / width);
+      const total = Math.ceil(bounds.height);
+      const individual = sheet.querySelector(".individuelt");
+      const cuts = individual ? [...individual.querySelectorAll("tbody tr")].map(row =>
+        Math.ceil(row.getBoundingClientRect().bottom - bounds.top)) : [];
+      let start = 0;
+      do {
+        const limit = start + pagePixels;
+        const end = individual && total > limit
+          ? cuts.findLast(y => y > start && y <= limit) ?? limit : total;
+        const canvas = await window.html2canvas(sheet, {
+          scale: 2.5, backgroundColor: "#ffffff", y: start, height: end - start,
+          width: Math.ceil(bounds.width), logging: false
+        });
+        if (pdf) pdf.addPage("a4", orientation);
+        else pdf = new window.jspdf.jsPDF({orientation, format: "a4", unit: "mm", compress: true});
+        const drawWidth = Math.min(width, height * canvas.width / canvas.height);
+        pdf.addImage(canvas, "PNG", 10, marginY, drawWidth, drawWidth * canvas.height / canvas.width, undefined, "FAST");
+        canvas.width = canvas.height = 0;
+        start = end;
+      } while (start < total);
+    }
+    return pdf.output("arraybuffer");
+  }
+
+  field("pdfZip").addEventListener("click", async () => {
+    const round = Number(field("pdfRunde").value);
+    const files = packageReports(round);
+    if (!files.length) {
+      field("pdfStatus").textContent = "Ingen resultater at gemme.";
+      return;
+    }
+    const root = field("pdfArk");
+    savingSet = true;
+    field("pdfZip").disabled = field("pdfPrint").disabled = true;
+    field("pdfStatus").textContent = "Klargør PDF-værktøjer …";
+    try {
+      await loadZipTools();
+      const zip = new window.JSZip();
+      for (const [index, [name, type, discipline, division]] of files.entries()) {
+        if (!field("pdfValg").open) return;
+        field("pdfStatus").textContent = `Danner PDF ${index + 1} af ${files.length} · ${name}`;
+        root.innerHTML = report(type, discipline, division, round);
+        root.classList.add("pdf-pakke");
+        await Promise.all([...root.querySelectorAll(".pdfLogo img")].map(img => img.decode()));
+        zip.file(name + ".pdf", await renderPdf(root));
+      }
+      if (!field("pdfValg").open) return;
+      const url = URL.createObjectURL(await zip.generateAsync({type:"blob"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `Danmarksturneringen-${season.saeson.replace("/", "-")}-Runde-${round}.zip`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      field("pdfStatus").textContent = `Sættet med ${files.length} PDF’er er klar.`;
+    } catch (error) {
+      field("pdfStatus").textContent = "Sættet kunne ikke gemmes. " + error.message;
+    } finally {
+      root.classList.remove("pdf-pakke");
+      root.replaceChildren();
+      savingSet = false;
+      field("pdfZip").disabled = false;
+      updateOptions();
+    }
+  });
+
   field("pdfDisciplin").addEventListener("change", updateOptions);
   field("pdfIndhold").addEventListener("change", updateOptions);
   field("pdfPrint").addEventListener("click", async () => {
