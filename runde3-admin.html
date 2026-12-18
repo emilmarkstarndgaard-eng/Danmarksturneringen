@@ -21,7 +21,13 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk .pdfhoved div, #pdfArk .pdfhoved p { text-align:right; margin:0; }
     #pdfArk .pdfhoved h1 { font-size:14pt; text-align:center; margin:0; }
     #pdfArk .pdfhoved h2 { font-size:10pt; text-align:center; margin:1mm 0; }
-    #pdfArk .pdfgruppe { padding:0;margin:0 0 1.4mm;overflow:visible;border:0;box-shadow:none;background:white; }
+    #pdfArk .pdfgruppe { padding:0;margin:0 0 1.4mm;overflow:visible;border:0;border-radius:1.6mm;outline:0.2mm solid #b9c9d8;outline-offset:-0.2mm;box-shadow:none;background:white; }
+    #pdfArk .pdfgruppe > h3 { border-radius:1.6mm 1.6mm 0 0; }
+    #pdfArk .pdfgruppe tr:last-child td { border-bottom-color:transparent; }
+    #pdfArk .tohold > table { border-radius:1.2mm;outline:0.2mm solid #d5dfe8;outline-offset:-0.2mm; }
+    #pdfArk .tohold { padding:0.7mm; }
+    #pdfArk .tohold th:first-child { border-top-left-radius:1.2mm; }
+    #pdfArk .tohold th:last-child { border-top-right-radius:1.2mm; }
     #pdfArk h3 { font-size:8pt; margin:0; padding:0.65mm 1mm; color:#1f3864; background:#e9f1f8; break-after:avoid; }
     #pdfArk table { width:100%;border-collapse:collapse;line-height:inherit; }
     #pdfArk :is(th,td) { font-size:inherit;padding:0.4mm 0.8mm;border:0;border-bottom:0.2mm solid #dfe6ee;white-space:normal;text-align:right; }
