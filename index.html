@@ -10,8 +10,9 @@
   // Routing only. The admin page requires a fresh login and server-side authorization.
   try {
     const part = params.get('access_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    if (JSON.parse(atob(part)).iss !== 'https://woowctivebukuxuchxkr.supabase.co/auth/v1') throw Error('Ukendt login');
+    const claims=JSON.parse(atob(part.padEnd(Math.ceil(part.length/4)*4,'=')));
+    if (claims.iss !== 'https://woowctivebukuxuchxkr.supabase.co/auth/v1') throw Error('Ukendt login');
     history.replaceState(null, '', location.pathname);
-    location.replace('./runde3-admin.html');
+    location.replace(claims.user_metadata?.portal==='forening'?'./forening.html':'./runde3-admin.html');
   } catch { location.replace('./resultater.html'); }
 })();</script><main><h1>Danmarksturneringen</h1><p><a href="./resultater.html">Se resultater og stillinger</a></p></main></html>
