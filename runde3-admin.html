@@ -95,6 +95,12 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   #accessForm input {width:min(100%,360px);margin-left:0}
   #accessList {list-style:none;padding:0}
   #accessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
+  #clubAccessDialog {width:min(580px,94vw)}
+  #clubAccessForm label {display:block;margin:10px 0}
+  #clubAccessForm :is(input,select) {display:block;width:100%;margin-left:0}
+  #clubAccessForm [hidden] {display:none}
+  #clubAccessList {list-style:none;padding:0}
+  #clubAccessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
 </style>
 <header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
@@ -142,6 +148,20 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
  </form>
  <p id="accessStatus" role="status"></p>
  <ul id="accessList"></ul>
+ <form method="dialog"><button>Luk</button></form>
+</dialog>
+<dialog id="clubAccessDialog" aria-labelledby="clubAccessTitle">
+ <h2 id="clubAccessTitle">Foreningsadgang</h2>
+ <p>Tildel adgang til en eksisterende forening, eller opret en ny forening med en kontaktperson.</p>
+ <form id="clubAccessForm">
+  <label>Forening<select id="clubAccessClub" required></select></label>
+  <label id="clubAccessNameField" hidden>Foreningens navn<input id="clubAccessName" maxlength="120"></label>
+  <label>Kontaktpersonens mailadresse<input id="clubAccessEmail" type="email" required maxlength="254" autocomplete="off"></label>
+  <button type="submit" class="on">Gem foreningsadgang</button>
+ </form>
+ <p><a href="forening.html" target="_blank" rel="noopener">Åbn foreningslogin ↗</a></p>
+ <p id="clubAccessStatus" role="status"></p>
+ <ul id="clubAccessList"></ul>
  <form method="dialog"><button>Luk</button></form>
 </dialog>
 <div id="pdfArk"></div>
@@ -313,7 +333,7 @@ async function loadRows(round=rn,discipline=disc){
    <button class="on" onclick="releaseDialog()" ${state.released||!state.rows.length?'disabled':''}>Offentliggør runde</button>
    <button onclick="openReserve()" ${state.released||!state.clubs.some(c=>c.teams.length)?'disabled':''}>Tilføj reserve</button>
    <button onclick="aabnPdf()">PDF / Gem sæt</button>
-   ${state.can_manage_access?'<button onclick="openAccess()">Turneringsadgang</button>':''}
+   ${state.can_manage_access?'<button onclick="openAccess()">Turneringsadgang</button> <button onclick="openClubAccess()">Foreningsadgang</button>':''}
    <button onclick="logout()">Log ud</button>
   </div>
   <details class="admin-help"><summary>Sådan behandler du en runde</summary>
@@ -513,6 +533,69 @@ async function changeAccess(action,email){
  finally{working=false}
 }
 $('accessForm').onsubmit=e=>{e.preventDefault();changeAccess('access_grant',$('accessEmail').value.trim())};
+function clubAccessMode(){
+ const creating=$('clubAccessClub').value==='new';
+ $('clubAccessNameField').hidden=!creating;
+ $('clubAccessName').required=creating;
+}
+async function renderClubAccess(){
+ const {clubs,access}=await rpc({action:'club_access_list'});
+ const picker=$('clubAccessClub'),previous=picker.value;
+ picker.replaceChildren(new Option('Vælg en forening',''),...clubs.map(c=>new Option(c.name,c.id)),new Option('Opret ny forening','new'));
+ if(clubs.some(c=>String(c.id)===previous))picker.value=previous;
+ clubAccessMode();
+ const list=$('clubAccessList');
+ list.replaceChildren();
+ for(const entry of access){
+  const item=document.createElement('li'),identity=document.createElement('div'),name=document.createElement('strong');
+  name.textContent=entry.club;
+  const status=document.createElement('small');
+  status.textContent=entry.email+' · '+(entry.confirmed?'Konto bekræftet':'Afventer bekræftet konto');
+  const remove=document.createElement('button');
+  remove.type='button';remove.textContent='Fjern adgang';
+  remove.setAttribute('aria-label','Fjern foreningsadgang for '+entry.email);
+  remove.onclick=()=>{if(confirm('Fjern foreningsadgang for '+entry.email+'?'))return changeClubAccess({action:'club_access_revoke',email:entry.email})};
+  identity.append(name,status);item.append(identity,remove);list.append(item);
+ }
+ if(!access.length){
+  const empty=document.createElement('li');empty.textContent='Der er endnu ingen foreningskonti.';list.append(empty);
+ }
+}
+async function openClubAccess(){
+ if(!state?.can_manage_access||working)return;
+ const status=$('clubAccessStatus');
+ $('clubAccessForm').reset();$('clubAccessClub').replaceChildren();$('clubAccessList').replaceChildren();
+ clubAccessMode();
+ status.textContent='Henter foreninger …';
+ $('clubAccessDialog').showModal();
+ try{await renderClubAccess();status.textContent=''}catch(e){status.textContent=e.message}
+}
+async function changeClubAccess(payload){
+ if(working)return;
+ working=true;
+ const status=$('clubAccessStatus');
+ status.textContent='Gemmer …';
+ let saved=false;
+ try{
+  await rpc(payload);saved=true;
+  if(payload.action==='club_access_grant'){
+   $('clubAccessEmail').value='';$('clubAccessName').value='';
+  }
+  await renderClubAccess();
+  if(payload.club_name)await loadRows();
+  status.textContent=payload.action==='club_access_revoke'?'Adgangen er fjernet.':
+   'Adgang gemt. Kontaktpersonen kan oprette en konto, bekræfte sin mail og logge ind.';
+ }catch(e){status.textContent=saved?'Ændringen er gemt. Genåbn listen for at se den.':e.message}
+ finally{working=false}
+}
+$('clubAccessClub').onchange=clubAccessMode;
+$('clubAccessForm').onsubmit=e=>{
+ e.preventDefault();
+ const selected=$('clubAccessClub').value;
+ if(!selected)return;
+ const target=selected==='new'?{club_name:$('clubAccessName').value.trim()}:{club:Number(selected)};
+ changeClubAccess({action:'club_access_grant',email:$('clubAccessEmail').value.trim(),...target});
+};
 function showLogin(){
  $('body').replaceChildren();$('nav').replaceChildren();$('banner').textContent='';$('stamp').textContent='';
  login();
