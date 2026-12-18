@@ -12,6 +12,10 @@ Den offentlige adresse åbner sæsonoversigten med holdstillinger, kampe og indi
 4. Klik **Offentliggør runde**, og kontrollér disciplin og runde i dialogen. Publiceringen gør resultaterne synlige på den offentlige adresse. Manglende resultater får kun et nul, hvis en administrator registrerer det.
 5. Under **PDF / Gem sæt** kan du udskrive én rapport eller hente det samlede sæt som ZIP. Rapporterne bruger offentliggjorte resultater.
 
+## Tilføj en reserve
+
+Vælg en disciplin og den runde, hvor reserven skal kunne bruges. Klik **Tilføj reserve**, vælg holdet og vælg derefter en eksisterende skytte fra foreningen eller opret en ny med fuldt navn og klasse. Reserven kommer på holdkortet fra den valgte runde og resten af sæsonen. Allerede offentliggjorte runder kan ikke vælges som start.
+
 ## Overdragelse
 
 Administratoradgang kontrolleres i Supabase, hvor administratorfunktionen `public.dkt3` i dag er knyttet til den godkendte turneringskonto. Ved et personskifte skal projektets Supabase-ansvarlige godkende den nye konto og opdatere adgangskontrollen. Stien `runde3-admin.html` er adgangsvejen for både nye og eksisterende adminlinks og bruges på tværs af runder.
