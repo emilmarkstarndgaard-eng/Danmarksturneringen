@@ -90,6 +90,11 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   #reserveForm label {display:block;margin:10px 0}
   #reserveForm :is(input,select) {display:block;width:100%;margin:4px 0}
   #reserveForm [hidden] {display:none}
+  #accessDialog {width:min(560px,94vw)}
+  #accessForm label {display:block}
+  #accessForm input {width:min(100%,360px);margin-left:0}
+  #accessList {list-style:none;padding:0}
+  #accessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
 </style>
 <header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
@@ -127,6 +132,18 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   <button type="button" id="reserveCancel">Annuller</button>
  </form>
 </dialog>
+<dialog id="accessDialog" aria-labelledby="accessTitle">
+ <h2 id="accessTitle">Turneringsadgang</h2>
+ <p>Tildel adgang med den mailadresse, personen bruger til at oprette og bekræfte sin konto på adminsiden.</p>
+ <form id="accessForm">
+  <label for="accessEmail">Mailadresse</label>
+  <input id="accessEmail" type="email" required maxlength="254" autocomplete="off">
+  <button type="submit" class="on">Tildel adgang</button>
+ </form>
+ <p id="accessStatus" role="status"></p>
+ <ul id="accessList"></ul>
+ <form method="dialog"><button>Luk</button></form>
+</dialog>
 <div id="pdfArk"></div>
 <script src="config.js"></script><script>
 'use strict';
@@ -135,12 +152,42 @@ const disciplines=['10m Luft','15m Standard','15m Fri','15m Grov'],params=new UR
 let rn=Number(params.get('runde'))||1,disc=disciplines.includes(params.get('disciplin'))?params.get('disciplin'):'10m Luft';
 if(!Number.isInteger(rn)||rn<1||rn>7)rn=1;
 function title(){document.title='Administration · '+disc+' · Runde '+rn}
-let token='',data,view='Alle',working=false;
+let session=null,data,view='Alle',working=false;
+const sessionKey='dkt.admin.session.v1';
+let refreshing;
 function msg(t){$('msg').textContent=t}
 async function request(path,b,priv=false){
- const h={'Content-Type':'application/json',apikey:C.SUPABASE_KEY};if(priv)h.Authorization='Bearer '+token;
+ const h={'Content-Type':'application/json',apikey:C.SUPABASE_KEY};if(priv)h.Authorization='Bearer '+await adminToken();
  const r=await fetch(C.SUPABASE_URL+'/'+path,{method:'POST',headers:h,body:JSON.stringify(b),cache:'no-store',signal:AbortSignal.timeout(30000)});
- const j=await r.json();if(!r.ok)throw Error(j.message||j.msg||j.error_description||'Prøv igen');return j
+ const j=await r.json().catch(()=>null);
+ if(!r.ok)throw Object.assign(Error(j?.message||j?.msg||j?.error_description||'Prøv igen'),{status:r.status});
+ return j
+}
+function storeSession(value){
+ session=value;
+ try{
+  if(value)sessionStorage.setItem(sessionKey,JSON.stringify(value));
+  else sessionStorage.removeItem(sessionKey);
+ }catch{}
+}
+function useSession(response){
+ if(!response?.access_token||!response.refresh_token)throw Error('Login returnerede ingen gyldig session.');
+ storeSession({access:response.access_token,refresh:response.refresh_token,
+  expires:Number(response.expires_at)||Math.floor(Date.now()/1000)+Number(response.expires_in||0)});
+}
+async function adminToken(){
+ if(!session)throw Object.assign(Error('Log ind igen for at fortsætte.'),{status:401});
+ if(session.expires>Date.now()/1000+60)return session.access;
+ refreshing??=request('auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh})
+  .then(useSession).catch(error=>{
+   if([400,401,403].includes(error.status)){
+    storeSession(null);
+    throw Object.assign(Error('Din session er udløbet. Log ind igen.'),{status:401});
+   }
+   throw error;
+  }).finally(()=>{refreshing=undefined});
+ await refreshing;
+ return session.access;
 }
 function table(head,rows){return '<table><thead><tr>'+head.map(v=>'<th>'+v+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 function block(title,h,rows){return rows.length?'<section><h2>'+esc(title)+'</h2>'+table(h,rows)+'</section>':''}
@@ -229,13 +276,13 @@ function enterReserve(sk,hid){
  editResult({sk,n:athlete.name,h:team.name,hid,len:team.len});
 }
 const rpc=p=>request('rest/v1/rpc/dkt3',{p:{disc,round:rn,...p}},true),total=r=>r.v.reduce((s,n)=>s+n,0);
-async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
+async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){if(!session&&e.status===401){for(const modal of document.querySelectorAll('dialog[open]'))modal.close();showLogin()}msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
 function login(){
  $('panel').innerHTML='<section class="admin-login"><h2>Log ind</h2><form id="auth"><label>E-mail<input type="email" autocomplete="username" required id="email"></label><label>Adgangskode<input type="password" autocomplete="current-password" required id="pw" minlength="8"></label><button class="on" type="submit">Log ind</button> <button type="submit" value="signup">Opret konto</button></form><details><summary>Første gang du logger ind</summary><p>Opret en konto med den e-mailadresse, der har administratoradgang. Bekræft e-mailen, og log ind.</p></details><div id="notice" role="status"></div></section>';
  $('auth').onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';run(async()=>{
  const j=await request('auth/v1/'+(signup?'signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):'token?grant_type=password'),{email:$('email').value.trim(),password:$('pw').value});
  $('pw').value='';if(signup){$('notice').textContent='Åbn bekræftelsesmailen og vend tilbage til denne side for at logge ind. Hvis du har en konto, så log ind.';return}
- token=j.access_token;await loadRows()})}
+ useSession(j);try{await loadRows()}catch(error){if([401,403].includes(error.status))storeSession(null);throw error}})}
 }
 async function loadRows(round=rn,discipline=disc){
  const changed=!state||round!==rn||discipline!==disc;
@@ -266,6 +313,7 @@ async function loadRows(round=rn,discipline=disc){
    <button class="on" onclick="releaseDialog()" ${state.released||!state.rows.length?'disabled':''}>Offentliggør runde</button>
    <button onclick="openReserve()" ${state.released||!state.clubs.some(c=>c.teams.length)?'disabled':''}>Tilføj reserve</button>
    <button onclick="aabnPdf()">PDF / Gem sæt</button>
+   ${state.can_manage_access?'<button onclick="openAccess()">Turneringsadgang</button>':''}
    <button onclick="logout()">Log ud</button>
   </div>
   <details class="admin-help"><summary>Sådan behandler du en runde</summary>
@@ -422,8 +470,71 @@ $('reserveForm').onsubmit=async e=>{
   working=false;fields.forEach(element=>element.disabled=false);reserveMode();
  }
 };
-async function logout(){try{await request('auth/v1/logout',{},true)}catch{}location.replace(location.pathname+location.search)}
-if(location.hash)history.replaceState(null,'',location.pathname+location.search);login();
+async function renderAccess(){
+ const entries=await rpc({action:'access_list'});
+ const list=$('accessList');
+ list.replaceChildren();
+ for(const entry of entries){
+  const item=document.createElement('li'),identity=document.createElement('div'),email=document.createElement('strong');
+  email.textContent=entry.email;
+  const status=document.createElement('small');
+  status.textContent=entry.confirmed?'Konto bekræftet':'Afventer bekræftet konto';
+  const remove=document.createElement('button');
+  remove.type='button';
+  remove.textContent='Fjern adgang';
+  remove.setAttribute('aria-label','Fjern adgang for '+entry.email);
+  remove.onclick=()=>{if(confirm('Fjern turneringsadgang for '+entry.email+'?'))return changeAccess('access_revoke',entry.email)};
+  identity.append(email,status);item.append(identity,remove);list.append(item);
+ }
+ if(!entries.length){
+  const empty=document.createElement('li');empty.textContent='Der er endnu ingen tildelte mailadresser.';list.append(empty);
+ }
+}
+async function openAccess(){
+ if(!state?.can_manage_access||working)return;
+ $('accessList').replaceChildren();
+ $('accessStatus').textContent='Henter adgange …';
+ $('accessDialog').showModal();
+ try{await renderAccess();$('accessStatus').textContent=''}catch(e){$('accessStatus').textContent=e.message}
+}
+async function changeAccess(action,email){
+ if(working)return;
+ working=true;
+ const status=$('accessStatus');
+ status.textContent='Gemmer …';
+ let saved=false;
+ try{
+  await rpc({action,email});
+  saved=true;
+  if(action==='access_grant')$('accessForm').reset();
+  await renderAccess();
+  status.textContent=action==='access_grant'?'Adgangen er tildelt.':'Adgangen er fjernet.';
+ }catch(e){status.textContent=saved?'Ændringen er gemt. Åbn listen igen for at opdatere den.':e.message}
+ finally{working=false}
+}
+$('accessForm').onsubmit=e=>{e.preventDefault();changeAccess('access_grant',$('accessEmail').value.trim())};
+function showLogin(){
+ $('body').replaceChildren();$('nav').replaceChildren();$('banner').textContent='';$('stamp').textContent='';
+ login();
+}
+async function restoreLogin(){
+ try{session=JSON.parse(sessionStorage.getItem(sessionKey)||'null')}catch{}
+ if(!session?.access||!session?.refresh){showLogin();return}
+ msg('Gendanner login …');
+ try{await loadRows();msg('')}
+ catch(e){
+  if([401,403].includes(e.status))storeSession(null);
+  showLogin();
+  msg(e.message);
+ }
+}
+async function logout(){
+ if(working)return;
+ try{await request('auth/v1/logout?scope=local',{},true)}catch{}
+ finally{storeSession(null);location.replace(location.pathname+location.search)}
+}
+if(location.hash)history.replaceState(null,'',location.pathname+location.search);
+restoreLogin();
 </script>
 <script>
 (() => {
