@@ -54,8 +54,40 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk .kampprogram th:first-child { width:68%; }
     #pdfArk .individuelt :is(th,td):nth-child(2), #pdfArk .individuelt :is(th,td):nth-child(3) { text-align:left; }
     #pdfArk thead { display:table-header-group; }
+.admin-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.admin-head a {background:transparent;color:white;border-color:#7893a3}
+.admin-head a:hover {background:#22495e}
+.admin-login {max-width:460px;margin:32px auto;padding:24px}
+.admin-login label {display:block;margin:12px 0}
+.admin-login input {display:block;width:100%;margin:4px 0}
+.admin-login details {margin-top:20px}
+.admin-workspace {margin:0 0 16px;padding:18px;border:1px solid #d5e0e6;overflow:visible}
+.admin-top,.admin-actions,.admin-filter,.admin-scope {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.admin-top {justify-content:space-between}
+.admin-scope label {display:grid;gap:2px;font-size:.85rem;font-weight:600}
+.admin-scope button {align-self:end}
+.admin-actions {margin-top:12px;border-top:1px solid #dce5eb;padding-top:12px}
+.admin-status {border-radius:20px;background:#edf2f6;padding:5px 12px;font-weight:700}
+.admin-status.is-public {background:#def4eb;color:#12654d}
+.admin-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:14px 0 0}
+.admin-metrics button {display:block;text-align:left;background:#f4f8fa;margin:0}
+.admin-metrics button:hover {background:#e4f2ee;color:#15374a}
+.admin-metrics strong {display:block;font-size:1.2rem}
+.admin-help {margin-top:12px}
+.admin-help li + li {margin-top:5px}
+.admin-filter {background:white;border:1px solid #d5e0e6;border-radius:10px;padding:8px;margin:12px 0}
+.admin-filter label {margin-left:auto}
+.admin-filter input {max-width:100%;margin:0}
+.admin-empty {padding:20px}
+#msg:empty,#banner:empty,#nav:empty {display:none}
+#banner:not(:empty) {background:#fff1d2;border-radius:8px;padding:10px}
+@media(max-width:640px) {
+  .admin-workspace {padding:12px}
+  .admin-filter label {width:100%;margin:0}
+  .admin-filter input {width:100%}
+}
 </style>
-<header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></header>
+<header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
 <dialog id="pdfValg">
 <form method="dialog">
@@ -77,13 +109,12 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
 <div id="pdfArk"></div>
 <script src="config.js"></script><script>
 'use strict';
-const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),admin=location.pathname.endsWith('/runde3-admin.html'),air=x=>x.disciplin===disc,r3=x=>air(x)&&x.runde===rn;
+const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),air=x=>x.disciplin===disc,r3=x=>air(x)&&x.runde===rn;
 const disciplines=['10m Luft','15m Standard','15m Fri','15m Grov'],params=new URLSearchParams(location.search);
 let rn=Number(params.get('runde'))||1,disc=disciplines.includes(params.get('disciplin'))?params.get('disciplin'):'10m Luft';
 if(!Number.isInteger(rn)||rn<1||rn>7)rn=1;
-function title(){document.title='Danmarksturneringen · '+disc+' · Runde '+rn;document.querySelector('h1').textContent=disc+' · Runde '+rn}
-title();
-let token='',data,view='Alle',working=false,updated='',rotate=null;
+function title(){document.title='Administration · '+disc+' · Runde '+rn}
+let token='',data,view='Alle',working=false;
 function msg(t){$('msg').textContent=t}
 async function request(path,b,priv=false){
  const h={'Content-Type':'application/json',apikey:C.SUPABASE_KEY};if(priv)h.Authorization='Bearer '+token;
@@ -97,7 +128,7 @@ function report(){
  let html='';
  const list=d.individuel.filter(air),teams=d.stilling.filter(air),sc=d.holdscorer.filter(r3),matches=d.kampe.filter(r3);
  const ready=list.some(x=>x.runder[rn-1]!=null)||sc.length>0;
- $('nav').innerHTML=['Alle','Hold','Kampe','Individuelt'].map(t=>'<button class="'+(t===view?'on':'')+'" onclick="view=this.textContent;report()">'+t+'</button>').join('')+' <button onclick="window.print()">Udskriv / PDF</button> <a href="resultater.html">Sæsonoversigt</a>'+(admin?'':' <button onclick="screenMode()">Skærmvisning</button>');
+ $('nav').innerHTML=['Alle','Hold','Kampe','Individuelt'].map(t=>'<button class="'+(t===view?'on':'')+'" onclick="view=this.textContent;report()">'+t+'</button>').join('')+' <button onclick="window.print()">Udskriv forhåndsvisning</button> <a href="./">Se offentlige resultater</a>';
  if(!ready){$('body').innerHTML='<section><h2>Afventer offentliggørelse</h2>Runden vises her, når resultaterne er godkendt.</section>';return}
  if(keep('Hold'))html+=groups(teams,'division',(g,rs)=>block('Holdstilling · '+g,['Pl.','Hold','R'+rn,'Point','Kampe','Samlet'],rs.map(x=>[esc(x.placering),esc(x.hold),esc(sc.find(s=>s.hold===x.hold)?.score),x.med_point?esc(x.point):'–',x.med_point?esc(x.kampe):'–',esc(x.score)])));
  if(keep('Kampe'))html+=groups([...new Set([...matches,...sc].map(x=>x.division))].map(division=>({division})),'division',g=>{
@@ -106,9 +137,6 @@ function report(){
  if(keep('Individuelt'))html+=groups(list,'klasse',(g,rs)=>block('Individuel stilling · '+g,['Pl.','Skytte','Forening',...Array.from({length:rn},(_,i)=>'R'+(i+1)),'Samlet'],rs.map(x=>[esc(x.placering),esc(x.navn),esc(x.forening),...x.runder.slice(0,rn).map(esc),esc(x.total)])));
  $('body').innerHTML=html||'<section>Ingen resultater i denne visning.</section>'
 }
-function screenMode(){window.scrollTo(0,0);if(rotate){clearInterval(rotate);rotate=null;document.exitFullscreen?.().catch(()=>{});return}document.documentElement.requestFullscreen?.().catch(()=>{});rotate=setInterval(()=>{if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)window.scrollTo(0,0);else window.scrollBy(0,1)},45)}
-async function live(){if(working)return;working=true;try{const d=await request('rest/v1/rpc/hent_resultater',{p_saeson:'2026/2027'});if(!data||updated!==d.opdateret){data=d;updated=d.opdateret;report()}$('stamp').textContent='Officiel livevisning · Kontrolleret '+new Date().toLocaleTimeString('da-DK')+' · Opdateres hvert minut';msg('')}catch(e){msg('Ingen forbindelse. Seneste visning kan være forældet. '+e.message)}finally{working=false}}
-if(!admin){live();setInterval(live,60000)}
 </script>
 <dialog id="releaseBox"><h2>Offentliggør runde</h2><div id="options"></div><p id="summary"></p><button id="review">Forhåndsvis valgte runde</button><button class="on" id="release">Offentliggør runde</button><button onclick="$('releaseBox').close()">Annuller</button></dialog><dialog id="edit"><form id="editForm"><h2 id="who"></h2><p id="info"></p><div id="ser"></div><p id="running" aria-live="polite"></p><label id="countLabel"><input type="checkbox" id="asTeam">Tæl med på hold</label><p><input required id="why" placeholder="Årsag til registrering" maxlength="250"></p><button class="on" id="save">Gem kladde</button><button type="button" onclick="$('edit').close()">Annuller</button><p id="err"></p></form></dialog>
 <script>
@@ -170,25 +198,72 @@ function drawClubs(){
  html+=block('Individuelle indberetninger',headings,individual.map(p=>line(p,null,null)));
  $('body').innerHTML=html||'<section>Ingen skytter i dette udvalg.</section>'
 }
-let state,filter='Mangler',picked=new Set(),current,proof='';
-const rpc=p=>request('rest/v1/rpc/dkt3',{p:{disc,round:rn,...p}},true),total=r=>r.v.reduce((s,n)=>s+n,0),ids=()=>[...picked].sort((a,b)=>a-b);
+let state,filter='Mangler',current;
+const rpc=p=>request('rest/v1/rpc/dkt3',{p:{disc,round:rn,...p}},true),total=r=>r.v.reduce((s,n)=>s+n,0);
 async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
 function login(){
- $('stamp').textContent='Turneringsadministration';
- $('panel').innerHTML='<section><h2>Administratorlogin</h2><form id="auth"><input type="email" placeholder="E-mail" autocomplete="username" required id="email"><input type="password" placeholder="Adgangskode" autocomplete="current-password" required id="pw" minlength="8"><button class="on">Log ind</button><button value="signup">Opret konto</button></form><p>Første gang skal du vælge Opret konto, bekræfte din e-mail og derefter logge ind her. Kun den godkendte turneringskonto har adgang.</p><div id="notice"></div></section>';
+ $('panel').innerHTML='<section class="admin-login"><h2>Log ind</h2><form id="auth"><label>E-mail<input type="email" autocomplete="username" required id="email"></label><label>Adgangskode<input type="password" autocomplete="current-password" required id="pw" minlength="8"></label><button class="on" type="submit">Log ind</button> <button type="submit" value="signup">Opret konto</button></form><details><summary>Første gang du logger ind</summary><p>Opret en konto med den e-mailadresse, der har administratoradgang. Bekræft e-mailen, og log ind.</p></details><div id="notice" role="status"></div></section>';
  $('auth').onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';run(async()=>{
  const j=await request('auth/v1/'+(signup?'signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):'token?grant_type=password'),{email:$('email').value.trim(),password:$('pw').value});
  $('pw').value='';if(signup){$('notice').textContent='Åbn bekræftelsesmailen og vend tilbage til denne side for at logge ind. Hvis du har en konto, så log ind.';return}
  token=j.access_token;await loadRows()})}
 }
 async function loadRows(round=rn,discipline=disc){
- const next=await rpc({action:'list',round,disc:discipline});rn=round;disc=discipline;state=next;title();history.replaceState(null,'','?'+new URLSearchParams({runde:rn,disciplin:disc}));picked.clear();proof='';
- $('stamp').textContent=(state.released?'Offentliggjort':'Ikke offentliggjort')+' · '+state.missing.length+' mangler · '+state.rows.filter(x=>!x.ok).length+' kladder · '+state.rows.filter(x=>x.ok).length+' låst';
- $('panel').innerHTML='<nav>'+selectors('scope')+'<button onclick="run(()=>loadRows(Number($(\'scopeR\').value),$(\'scopeD\').value))">Vis runde</button><button onclick="run(loadRows)">Hent igen</button><a href="runde3-live.html?runde='+rn+'&amp;disciplin='+encodeURIComponent(disc)+'" target="_blank" rel="noopener">Åbn officiel livevisning ↗</a><button onclick="run(preview)">Forhåndsvis runde</button><button class="on" onclick="releaseDialog()">Offentliggør runde</button><button onclick="aabnPdf()">Udskriv / Gem PDF</button><button onclick="logout()">Log ud</button></nav><details '+(rn===3&&disc==='10m Luft'?'':'hidden')+'><summary>Kontrolpunkter fra importen</summary><p>Mikael Green er reserve på Tingsted 2 Senior (Senior 2 efter ranglisten 2025/26). Jacob Bartholdy og Per W. Jørgensen er rettet til 10 m. Per W. Jørgensen og Anders Myssen står individuelt. Carsten Weinreich og Marie Louise Christensen har adskilte hold- og individuelle resultater. Ølstykke 2 har et tidligere godkendt nul.</p></details><div id="controls"></div>';
- list()
+ const changed=!state||round!==rn||discipline!==disc;
+ const query=changed?'':$('query')?.value||'';
+ const next=await rpc({action:'list',round,disc:discipline});
+ rn=round;disc=discipline;state=next;title();
+ history.replaceState(null,'','?'+new URLSearchParams({runde:rn,disciplin:disc}));
+ const drafts=state.rows.filter(x=>!x.ok).length;
+ const approved=state.rows.filter(x=>x.ok).length;
+ if(changed){
+  filter=state.released?'Godkendte':drafts?'Kladder':'Mangler';
+  clubId=null;
+ }
+ $('stamp').textContent=disc+' · Runde '+rn;
+ $('panel').innerHTML=`<section class="admin-workspace">
+  <div class="admin-top">
+   <form id="scopeForm" class="admin-scope">${selectors('scope',true)}<button type="submit">Vis runde</button></form>
+   <span class="admin-status ${state.released?'is-public':''}">${state.released?'Offentliggjort':'Under behandling'}</span>
+  </div>
+  <div class="admin-metrics">
+   <button onclick="selectFilter('Mangler')"><strong>${state.missing.length}</strong>Manglende resultater</button>
+   <button onclick="selectFilter('Kladder')"><strong>${drafts}</strong>Kladder til godkendelse</button>
+   <button onclick="selectFilter('Godkendte')"><strong>${approved}</strong>Godkendte resultater</button>
+  </div>
+  <div class="admin-actions">
+   <button onclick="run(loadRows)">Opdatér status</button>
+   <button onclick="run(preview)" ${state.rows.length?'':'disabled'}>Forhåndsvis runde</button>
+   <button class="on" onclick="releaseDialog()" ${state.released||!state.rows.length?'disabled':''}>Offentliggør runde</button>
+   <button onclick="aabnPdf()">PDF / Gem sæt</button>
+   <button onclick="logout()">Log ud</button>
+  </div>
+  <details class="admin-help"><summary>Sådan behandler du en runde</summary>
+   <ol>
+    <li>Vælg disciplin og runde. Brug <b>Foreninger</b> til at gennemgå hold og skytter samlet.</li>
+    <li>Kontrollér manglende resultater og kladder. Godkendelse låser resultatet for foreningen.</li>
+    <li>Forhåndsvis runden, og vælg derefter <b>Offentliggør runde</b>. De godkendte resultater bliver synlige på resultatsiden.</li>
+   </ol>
+   <p><b>PDF / Gem sæt</b> bruger de offentliggjorte resultater.</p>
+  </details>
+ </section><div id="controls"></div>`;
+ $('scopeForm').onsubmit=e=>{
+  e.preventDefault();
+  run(()=>loadRows(Number($('scopeR').value),$('scopeD').value));
+ };
+ list(query);
 }
-function list(){
- $('banner').textContent='';$('nav').innerHTML='';$('controls').innerHTML='<nav>'+['Mangler','Kladder','Godkendte','Hold','Foreninger'].map(f=>'<button class="'+(filter===f?'on':'')+'" onclick="filter=this.textContent;clubId=null;list()">'+f+'</button>').join('')+(filter==='Foreninger'?'</nav><div id="clubnav"></div><input id="query" placeholder="Søg forening, hold, skytte" oninput="draw()"><div id="clubactions"></div>':' <input id="query" placeholder="Søg forening, hold, skytte" oninput="draw()"></nav><small>Godkendelse låser skyttens resultater for foreningen. Kun Offentliggør runde gør dem synlige for alle.</small>');draw()
+function selectFilter(value){
+ filter=value;clubId=null;list();
+}
+function list(query=''){
+ $('banner').textContent='';$('nav').innerHTML='';
+ const filters=['Mangler','Kladder','Godkendte','Hold','Foreninger'];
+ $('controls').innerHTML=`<nav class="admin-filter" aria-label="Resultatfiltre">${filters.map(f=>
+  `<button class="${filter===f?'on':''}" aria-pressed="${filter===f}" onclick="selectFilter('${f}')">${f}</button>`
+ ).join('')}<label><input id="query" type="search" aria-label="Søg forening, hold eller skytte" placeholder="Søg forening, hold eller skytte" oninput="draw()"></label></nav>
+ ${filter==='Foreninger'?'<div id="clubnav"></div><div id="clubactions"></div>':''}`;
+ $('query').value=query;draw();
 }
 const number=h=>new Set(state.rows.filter(r=>r.h===h&&r.team).map(r=>r.sk)).size;
 function draw(){
@@ -199,7 +274,7 @@ function draw(){
  $('body').innerHTML=block('Holdkontrol · inklusive kladder',['Hold','Markeret til hold','Mangler til tre','Skytter uden resultat'],teams.filter(h=>all.some(r=>r.h===h&&match(r))).map(h=>[esc(h),number(h),Math.max(0,3-number(h)),state.missing.filter(r=>r.h===h).map(r=>esc(r.n)).join(', ')||'–']));return}
  const a=all.filter(r=>match(r)&&(filter==='Mangler'?!r.id:filter==='Kladder'?r.id&&!r.ok:r.ok));
  $('body').innerHTML=block(filter+' · '+a.length,['Status','Skytte','Hold · inkl. kladder','Serier','Point','Handling'],a.map(r=>{
- let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' markeret til hold · '+(!r.id?esc(r.role):r.team?(r.ind?'hold og individuel':'kun hold'):r.ind?'kun individuel':'tæller ikke')+'</small>':r.id&&!r.ind?'Tæller ikke':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',state.released&&!r.id?'–':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>')]}))||'<section>Ingen rækker i dette udvalg.</section>'
+ let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' markeret til hold · '+(!r.id?esc(r.role):r.team?(r.ind?'hold og individuel':'kun hold'):r.ind?'kun individuel':'tæller ikke')+'</small>':r.id&&!r.ind?'Tæller ikke':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',state.released&&!r.id?'–':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>')]}))||'<section class="admin-empty">'+(search?'Ingen resultater matcher søgningen.':filter==='Mangler'?'Ingen manglende resultater.':filter==='Kladder'?'Ingen kladder til godkendelse.':'Ingen godkendte resultater endnu.')+'</section>'
 }
 function change(i,z=false,hid=null){
  current=state.rows.concat(state.missing)[i];if(hid===-1&&!current.id){const p=state.clubs.flatMap(c=>c.people).find(p=>p.sk===current.sk);current={...current,hid:null,h:null,len:p.len}}else if(hid!=null&&!current.id){let t=state.clubs.flatMap(c=>c.teams).find(t=>t.id===hid);current={...current,hid,h:t.name,len:t.len}}let r=current;
@@ -210,8 +285,8 @@ function change(i,z=false,hid=null){
 }
 $('editForm').onsubmit=e=>{e.preventDefault();let r=current;if(r.public&&!confirm('Ret det offentliggjorte resultat med det samme?'))return;
  run(async()=>{await rpc({action:'save',rev:state.rev,id:r.id,sk:r.sk,hid:$('asTeam').checked?r.hid:null,v:[...$('ser').querySelectorAll('input')].map(i=>+i.value),reason:$('why').value,official:r.public?'yes':'no'});$('edit').close();await loadRows()})};
-function selectors(prefix){
- return '<select aria-label="Disciplin" id="'+prefix+'D">'+disciplines.map(d=>'<option '+(d===disc?'selected':'')+'>'+d+'</option>').join('')+'</select><select aria-label="Runde" id="'+prefix+'R">'+Array.from({length:7},(_,i)=>'<option value="'+(i+1)+'" '+(rn===i+1?'selected':'')+'>Runde '+(i+1)+'</option>').join('')+'</select>'
+function selectors(prefix,labels=false){
+ return (labels?'<label>Disciplin':'')+'<select aria-label="Disciplin" id="'+prefix+'D">'+disciplines.map(d=>'<option '+(d===disc?'selected':'')+'>'+d+'</option>').join('')+'</select>'+(labels?'</label><label>Runde':'')+'<select aria-label="Runde" id="'+prefix+'R">'+Array.from({length:7},(_,i)=>'<option value="'+(i+1)+'" '+(rn===i+1?'selected':'')+'>Runde '+(i+1)+'</option>').join('')+'</select>'+(labels?'</label>':'')
 }
 function approveBtn(r){return r?.id&&!r.ok?'<button onclick="approveOne('+r.sk+')">Godkend skytte</button>':''}
 function approveOne(sk){const rows=state.rows.filter(r=>r.sk===sk&&!r.ok);if(rows.length)return approve({sk},rows[0].n,rows.length)}
@@ -225,25 +300,30 @@ async function preview(){
  $('controls').innerHTML='<button onclick="list()">← Til administration</button>';
  $('banner').textContent=(state.released?'Offentliggjort':'FORHÅNDSVISNING · inklusive kladder')+' · '+state.rows.length+' registrerede rækker · '+state.missing.length+' uden resultat';view='Alle';report();window.scrollTo(0,0)
 }
-function releaseDialog(){
- const box=$('releaseBox');$('options').innerHTML=selectors('pub');let seq=0;
- async function check(){
- const turn=++seq,round=Number($('pubR').value),discipline=$('pubD').value;
- $('summary').textContent='Henter status …';$('release').disabled=$('review').disabled=true;
+async function releaseDialog(){
+ const box=$('releaseBox'),round=rn,discipline=disc;
+ $('options').textContent=discipline+' · Runde '+round;
+ $('summary').textContent='Kontrollerer rundens status …';
+ $('release').disabled=$('review').disabled=true;
+ box.showModal();
  try{
- const x=await rpc({action:'list',round,disc:discipline});if(turn!==seq)return;
- const drafts=x.rows.filter(r=>!r.ok).length,n=x.rows.length;
- const reason=x.released?'Runden er allerede offentliggjort.':!n?'Ingen registrerede resultater.':drafts?drafts+' kladder skal godkendes først.':'Alle registrerede resultater er låst.';
- const info=discipline+' · Runde '+round+' · '+n+' resultatrækker. '+reason+' '+x.missing.length+' skytter fra tidligere runder mangler. De får ikke automatisk nul.';
- $('summary').textContent=info;$('review').disabled=!n;$('release').disabled=x.released||!!drafts||!n;
- $('review').onclick=()=>{box.close();run(async()=>{await loadRows(round,discipline);await preview()})};
- $('release').onclick=()=>{
- if(working||turn!==seq||!confirm(info+'\n\nOffentliggør hele runden nu? Foreningerne kan ikke efterindberette efter udgivelse.'))return;
- box.close();return run(async()=>{const count=await rpc({action:'release_round',disc:discipline,round,rev:x.rev,confirm:'UDGIV'});filter='Godkendte';await loadRows(round,discipline);alert(count+' resultatrækker er offentliggjort samlet.')})
- }
- }catch(e){if(turn===seq)$('summary').textContent=e.message}
- }
- $('pubR').onchange=$('pubD').onchange=check;box.showModal();return check()
+  const fresh=await rpc({action:'list',round,disc:discipline});
+  if(!box.open||round!==rn||discipline!==disc)return;
+  const drafts=fresh.rows.filter(r=>!r.ok).length,n=fresh.rows.length;
+  const reason=fresh.released?'Runden er allerede offentliggjort.':!n?'Der er ingen registrerede resultater.':drafts?drafts+' kladder skal godkendes først.':'Alle registrerede resultater er godkendt.';
+  $('summary').textContent=reason+' '+fresh.missing.length+' skytter fra tidligere runder mangler et resultat. Der indsættes ingen automatiske nuller.';
+  $('review').disabled=!n;
+  $('release').disabled=fresh.released||!!drafts||!n;
+  $('review').onclick=()=>{box.close();run(async()=>{await loadRows(round,discipline);await preview()})};
+  $('release').onclick=()=>{
+   if(working||!confirm('Offentliggør '+discipline+' · Runde '+round+' med '+n+' godkendte resultatrækker? Foreningerne kan derefter ikke efterindberette.'))return;
+   box.close();return run(async()=>{
+    const count=await rpc({action:'release_round',disc:discipline,round,rev:fresh.rev,confirm:'UDGIV'});
+    filter='Godkendte';await loadRows(round,discipline);
+    alert(count+' resultatrækker er offentliggjort.');
+   });
+  };
+ }catch(e){if(box.open)$('summary').textContent=e.message}
 }
 async function logout(){try{await request('auth/v1/logout',{},true)}catch{}location.replace(location.pathname+location.search)}
 if(location.hash)history.replaceState(null,'',location.pathname+location.search);login();
