@@ -443,8 +443,8 @@ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
       const css = getComputedStyle(element);
       return {...box(element.getBoundingClientRect()), fill:rgb(css.backgroundColor),
         radius:parseFloat(css.borderTopLeftRadius) || 0,
-        outline:rgb(css.outlineColor), outlineWidth:parseFloat(css.outlineWidth) || 0,
-        border:rgb(css.borderBottomColor), borderWidth:parseFloat(css.borderBottomWidth) || 0};
+        outline:rgb(css.outlineColor), outlineWidth:css.outlineStyle === "solid" ? parseFloat(css.outlineWidth) || 0 : 0,
+        border:rgb(css.borderBottomColor), borderWidth:css.borderBottomStyle === "solid" ? parseFloat(css.borderBottomWidth) || 0 : 0};
     });
     const lines = [];
     const metrics = document.createElement("canvas").getContext("2d");
