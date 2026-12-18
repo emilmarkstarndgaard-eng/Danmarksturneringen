@@ -101,6 +101,8 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   #clubAccessForm [hidden] {display:none}
   #clubAccessList {list-style:none;padding:0}
   #clubAccessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
+  #nameReview {width:min(620px,94vw)}
+  #nameReview article {border-top:1px solid #d5e0e6;padding:10px 0;overflow-wrap:anywhere}
 </style>
 <header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
@@ -162,6 +164,13 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
  <p><a href="forening.html" target="_blank" rel="noopener">Åbn foreningslogin ↗</a></p>
  <p id="clubAccessStatus" role="status"></p>
  <ul id="clubAccessList"></ul>
+ <form method="dialog"><button>Luk</button></form>
+</dialog>
+<dialog id="nameReview" aria-labelledby="nameReviewTitle">
+ <h2 id="nameReviewTitle">Navnerettelser</h2>
+ <p>Kontrollér, at forslaget retter navnet på den samme person.</p>
+ <p id="nameReviewStatus" role="status"></p>
+ <div id="nameReviewList"></div>
  <form method="dialog"><button>Luk</button></form>
 </dialog>
 <div id="pdfArk"></div>
@@ -332,6 +341,7 @@ async function loadRows(round=rn,discipline=disc){
    <button onclick="run(preview)" ${state.rows.length?'':'disabled'}>Forhåndsvis runde</button>
    <button class="on" onclick="releaseDialog()" ${state.released||!state.rows.length?'disabled':''}>Offentliggør runde</button>
    <button onclick="openReserve()" ${state.released||!state.clubs.some(c=>c.teams.length)?'disabled':''}>Tilføj reserve</button>
+   <button onclick="openNameReview()">Navnerettelser</button>
    <button onclick="aabnPdf()">PDF / Gem sæt</button>
    ${state.can_manage_access?'<button onclick="openAccess()">Turneringsadgang</button> <button onclick="openClubAccess()">Foreningsadgang</button>':''}
    <button onclick="logout()">Log ud</button>
@@ -596,6 +606,46 @@ $('clubAccessForm').onsubmit=e=>{
  const target=selected==='new'?{club_name:$('clubAccessName').value.trim()}:{club:Number(selected)};
  changeClubAccess({action:'club_access_grant',email:$('clubAccessEmail').value.trim(),...target});
 };
+async function renderNameReview(){
+ const entries=await rpc({action:'name_requests'});
+ const list=$('nameReviewList');
+ list.replaceChildren();
+ for(const entry of entries){
+  const card=document.createElement('article');
+  const name=document.createElement('strong');
+  name.textContent=entry.before+' → '+entry.after;
+  const detail=document.createElement('p');
+  detail.textContent=entry.club+' · '+entry.reason;
+  const approve=document.createElement('button'),reject=document.createElement('button');
+  approve.className='on';approve.textContent='Godkend navnerettelse';reject.textContent='Afvis';
+  approve.onclick=()=>{if(confirm('Ret navnet fra '+entry.before+' til '+entry.after+'?'))return reviewName(entry.id,true)};
+  reject.onclick=()=>reviewName(entry.id,false);
+  card.append(name,detail,approve,reject);list.append(card);
+ }
+ if(!entries.length)list.textContent='Ingen navnerettelser afventer godkendelse.';
+}
+async function openNameReview(){
+ if(working)return;
+ $('nameReviewList').replaceChildren();
+ $('nameReviewStatus').textContent='Henter forslag …';
+ $('nameReview').showModal();
+ try{await renderNameReview();$('nameReviewStatus').textContent=''}catch(e){$('nameReviewStatus').textContent=e.message}
+}
+async function reviewName(id,approve){
+ if(working)return;
+ working=true;
+ const status=$('nameReviewStatus');
+ status.textContent='Behandler forslaget …';
+ let saved=false;
+ try{
+  await rpc({action:approve?'name_approve':'name_reject',id});
+  saved=true;
+  await renderNameReview();
+  if(approve)await loadRows();
+  status.textContent=approve?'Navnet er rettet.':'Forslaget er afvist.';
+ }catch(e){status.textContent=saved?'Forslaget er behandlet. Genåbn listen for at se ændringen.':e.message}
+ finally{working=false}
+}
 function showLogin(){
  $('body').replaceChildren();$('nav').replaceChildren();$('banner').textContent='';$('stamp').textContent='';
  login();
