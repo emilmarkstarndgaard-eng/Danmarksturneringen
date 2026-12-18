@@ -1,4 +1,4 @@
-<!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Danmarksturneringen · 10 m · Runde 3</title>
+<!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Danmarksturneringen · Administration</title>
 <style>
 *{box-sizing:border-box}body{margin:0;color:#142d40;background:#f0f4f6;font:16px/1.45 system-ui}header{background:#102e42;color:white;padding:22px max(4%,(100% - 1220px)/2);border-bottom:5px solid #21b698}header b{letter-spacing:.13em;font-size:13px}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}main{max-width:1260px;padding:18px;margin:auto}section,dialog{border:none;background:white;border-radius:12px;padding:18px;overflow:auto;margin:15px 0}dialog{margin:auto;max-width:min(550px,96%)}dialog::backdrop{background:#102e4290}button,input,select,a{font:inherit;padding:9px 13px;border:1px solid #b8cbd1;border-radius:7px;background:white;color:#183748;margin:3px;max-width:100%}button,a{cursor:pointer;display:inline-block;text-decoration:none;font-weight:600}button:hover,.on{background:#086c62;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid #dee7ea;text-align:left}th{background:#e8f2f3}td:last-child{font-weight:bold}h2{font-size:20px;margin:6px 0 12px}small{display:block;color:#456174}#msg{color:#953d12;font-weight:bold}#stamp{color:#8ef0d2}#ser input{width:70px;padding:6px}label{display:inline-block}summary{cursor:pointer}nav{margin:8px 0}#banner{font-weight:bold;color:#963800}tr{break-inside:avoid}h2{break-after:avoid}
 @media print{body,header{background:white;color:black}nav,button,a,input,select,dialog,#msg,.hideprint{display:none!important}main,section,header{padding:0;overflow:visible}#stamp{color:#222}td,th{padding:3px;font-size:10pt}thead{display:table-header-group}h1{font-size:18pt}#banner{color:black}section{border-radius:0}}
@@ -16,7 +16,15 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk .pdfhoved { display:block; background:white; color:#1f3864; padding:0 0 4mm; margin-bottom:4mm; border-bottom:2px solid #1f3864; }
     #pdfArk .pdfhoved img { width:52mm; height:auto; display:block; margin-bottom:3mm; }
     #pdfArk .kort { border:none; padding:0; overflow:visible; margin:0 0 4mm; }
-    #pdfArk .pulje { break-inside:avoid; }
+    #pdfArk .pulje { break-inside:avoid; border:1px solid #d5dde5; border-radius:4px; padding:2mm; margin-bottom:3mm; }
+    #pdfArk .pulje-titel { font-weight:600; margin-bottom:1mm; }
+    #pdfArk .holdkort + .holdkort { margin-top:2mm; }
+    #pdfArk .holdnavn, #pdfArk .serietabel thead { break-after:avoid; }
+    #pdfArk .serietabel { border-collapse:collapse; }
+    #pdfArk .serietabel thead, #pdfArk .serietabel tbody th, #pdfArk .serietabel tfoot { background:#f2f4f6; }
+    #pdfArk .serietabel tfoot { font-weight:bold; display:table-row-group; }
+    #pdfArk .status { border-radius:10px; padding:1px 5px; background:#f0f3f6; }
+    #pdfArk .s-ok { background:#e2f2e3; color:#245d34; }
     #pdfArk h1, #pdfArk h2, #pdfArk h3 { break-after:avoid; }
     #pdfArk table { width:100%; }
     #pdfArk th, #pdfArk td { padding:2px 4px; }
@@ -32,7 +40,7 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   body.pdf-aktiv #pdfArk .serietabel tfoot {border-top:2px solid #688b60}
   body.pdf-aktiv #pdfArk .status {margin-left:8px}
 }</style>
-<header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>10 m luftpistol · Runde 3</h1><div id="stamp"></div></header>
+<header><b>DANMARKSTURNERINGEN　 /　 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
 <dialog id="pdfValg">
 <form method="dialog">
@@ -44,8 +52,9 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     <option value="alle">Alle rapporter</option>
     <option value="individuel">Individuel stilling</option>
     <option value="hold">Holdstilling</option>
-    <option value="kampe">Divisions- og kampoversigt</option>
+    <option value="kampe" selected>Divisions- og kampoversigt</option>
   </select></label>
+  <label id="pdfRundeValg">Runde i kampoversigten <select id="pdfRunde"></select></label>
   <p><button value="luk">Annuller</button> <button id="pdfPrint" type="button">Åbn udskrift</button></p>
   <p id="pdfStatus" role="status"></p>
 </form>
@@ -55,8 +64,8 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
 'use strict';
 const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),admin=location.pathname.endsWith('/runde3-admin.html'),air=x=>x.disciplin===disc,r3=x=>air(x)&&x.runde===rn;
 const disciplines=['10m Luft','15m Standard','15m Fri','15m Grov'],params=new URLSearchParams(location.search);
-let rn=Number(params.get('runde'))||3,disc=disciplines.includes(params.get('disciplin'))?params.get('disciplin'):'10m Luft';
-if(!Number.isInteger(rn)||rn<1||rn>7)rn=3;
+let rn=Number(params.get('runde'))||1,disc=disciplines.includes(params.get('disciplin'))?params.get('disciplin'):'10m Luft';
+if(!Number.isInteger(rn)||rn<1||rn>7)rn=1;
 function title(){document.title='Danmarksturneringen · '+disc+' · Runde '+rn;document.querySelector('h1').textContent=disc+' · Runde '+rn}
 title();
 let token='',data,view='Alle',working=false,updated='',rotate=null;
@@ -151,14 +160,15 @@ const rpc=p=>request('rest/v1/rpc/dkt3',{p:{disc,round:rn,...p}},true),total=r=>
 async function run(fn){if(working)return;working=true;msg('Arbejder …');try{await fn();msg('')}catch(e){msg(e.message);$('err').textContent=e.message;window.scrollTo(0,0)}finally{working=false}}
 function login(){
  $('stamp').textContent='Turneringsadministration';
- $('panel').innerHTML='<section><h2>Administratorlogin</h2><form id="auth"><input type="email" placeholder="E-mail" autocomplete="username" required id="email"><input type="password" placeholder="Adgangskode" autocomplete="current-password" required id="pw" minlength="8"><button class="on">Log ind</button><button value="signup">Opret konto</button></form><p>Første gang skal du vælge Opret konto, bekræfte din e-mail og derefter logge ind her. Kun den godkendte turneringskonto har adgang.</p><div id="notice"></div></section>';
+ $('panel').innerHTML='<section><h2>Administratorlogin</h2><form id="auth"><input type="email" placeholder="E-mail" autocomplete="username" required id="email"><input type="password" placeholder="Adgangskode" autocomplete="current-password" required id="pw" minlength="8">'+selectors('loginScope')+'<button class="on">Log ind</button><button value="signup">Opret konto</button></form><p>Første gang skal du vælge Opret konto, bekræfte din e-mail og derefter logge ind her. Kun den godkendte turneringskonto har adgang.</p><div id="notice"></div></section>';
  $('auth').onsubmit=e=>{e.preventDefault();const signup=e.submitter?.value==='signup';run(async()=>{
+ const round=Number($('loginScopeR').value),discipline=$('loginScopeD').value;
  const j=await request('auth/v1/'+(signup?'signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):'token?grant_type=password'),{email:$('email').value.trim(),password:$('pw').value});
  $('pw').value='';if(signup){$('notice').textContent='Åbn bekræftelsesmailen og vend tilbage til denne side for at logge ind. Hvis du har en konto, så log ind.';return}
- token=j.access_token;await loadRows()})}
+ token=j.access_token;await loadRows(round,discipline)})}
 }
 async function loadRows(round=rn,discipline=disc){
- const next=await rpc({action:'list',round,disc:discipline});rn=round;disc=discipline;state=next;title();picked.clear();proof='';
+ const next=await rpc({action:'list',round,disc:discipline});rn=round;disc=discipline;state=next;title();history.replaceState(null,'','?'+new URLSearchParams({runde:rn,disciplin:disc}));picked.clear();proof='';
  $('stamp').textContent=(state.released?'Offentliggjort':'Ikke offentliggjort')+' · '+state.missing.length+' mangler · '+state.rows.filter(x=>!x.ok).length+' kladder · '+state.rows.filter(x=>x.ok).length+' låst';
  $('panel').innerHTML='<nav>'+selectors('scope')+'<button onclick="run(()=>loadRows(Number($(\'scopeR\').value),$(\'scopeD\').value))">Vis runde</button><button onclick="run(loadRows)">Hent igen</button><a href="runde3-live.html?runde='+rn+'&amp;disciplin='+encodeURIComponent(disc)+'" target="_blank" rel="noopener">Åbn officiel livevisning ↗</a><button onclick="run(preview)">Forhåndsvis runde</button><button class="on" onclick="releaseDialog()">Offentliggør runde</button><button onclick="aabnPdf()">Udskriv / Gem PDF</button><button onclick="logout()">Log ud</button></nav><details '+(rn===3&&disc==='10m Luft'?'':'hidden')+'><summary>Kontrolpunkter fra importen</summary><p>Mikael Green er reserve på Tingsted 2 Senior (Senior 2 efter ranglisten 2025/26). Jacob Bartholdy og Per W. Jørgensen er rettet til 10 m. Per W. Jørgensen og Anders Myssen står individuelt. Carsten Weinreich og Marie Louise Christensen har adskilte hold- og individuelle resultater. Ølstykke 2 har et tidligere godkendt nul.</p></details><div id="controls"></div>';
  list()
@@ -221,14 +231,13 @@ function releaseDialog(){
  }
  $('pubR').onchange=$('pubD').onchange=check;box.showModal();return check()
 }
-async function logout(){try{await request('auth/v1/logout',{},true)}catch{}location.replace(location.pathname)}
-if(location.hash)history.replaceState(null,'',location.pathname);login();
+async function logout(){try{await request('auth/v1/logout',{},true)}catch{}location.replace(location.pathname+location.search)}
+if(location.hash)history.replaceState(null,'',location.pathname+location.search);login();
 </script>
 <script>(()=>{const aktivDisciplin=()=>disc;
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
   const divNavn = (d) => d ? (/^\d/.test(d) ? d.replace(" Division", ". division") : d) : "Uden division";
-const match=()=>true;
-let data,discPdf,division;
+let data,discPdf,division,pdfRunde;
   function tegnHold(medKampe = true) {
     const st = data.stilling.filter((s) => s.disciplin === discPdf && (!division || s.division === division) && (s.runder > 0 || s.med_point));
     const divisioner = [...new Set(st.map((s) => s.division))].sort((a, b) => String(a).localeCompare(String(b), "da"));
@@ -236,11 +245,10 @@ let data,discPdf,division;
     return divisioner.map((dv) => {
       const raekker = st.filter((s) => s.division === dv).sort((a, b) => a.placering - b.placering || a.hold.localeCompare(b.hold, "da"));
       const medPoint = raekker.some((r) => r.med_point);
-      const synlige = raekker.filter((r) => match(r.hold, r.forening));
       const tabel = `<table><thead><tr><th>Plac.</th><th>Hold</th><th>Forening</th>
         ${medPoint ? '<th class="tal">Point</th><th class="tal">Kampe</th>' : ""}
         <th class="tal">${medPoint ? "Samlet score" : "Samlet holdscore"}</th><th class="tal">Runder</th></tr></thead><tbody>
-        ${synlige.map((r) => `<tr class="${r.placering <= (medPoint ? 1 : 3) ? "top" : ""}"><td class="plac">${r.placering}</td>
+        ${raekker.map((r) => `<tr class="${r.placering <= (medPoint ? 1 : 3) ? "top" : ""}"><td class="plac">${r.placering}</td>
           <td>${esc(r.hold)}</td><td>${esc(r.forening)}</td>
           ${medPoint ? `<td class="tal"><b>${r.point}</b></td><td class="tal">${r.kampe}</td>` : ""}
           <td class="tal">${medPoint ? r.score : `<b>${r.score}</b>`}</td><td class="tal">${r.runder}</td></tr>`).join("")}
@@ -264,26 +272,27 @@ let data,discPdf,division;
   }
 
   function tegnKampe(dv) {
-    const k = data.kampe.filter((x) => x.disciplin === discPdf && x.division === dv);
+    const k = data.kampe.filter((x) => x.disciplin === discPdf && x.division === dv && (!pdfRunde || x.runde === pdfRunde));
     const runder = [...new Set(k.map((x) => x.runde))].sort((a, b) => a - b);
-    return `<details><summary>Kampe og tællende skytter</summary>${runder.map((rn) => {
+    if (!runder.length) return `<p>Ingen offentliggjorte kampe i udvalget.</p>`;
+    return runder.map((rn) => {
       const pul = [...new Set(k.filter((x) => x.runde === rn).map((x) => x.pulje))];
       return `<div class="runde"><h3>Runde ${rn}</h3>${pul.map((p) => {
         const hold = k.filter((x) => x.runde === rn && x.pulje === p);
-        if (!hold.some((x) => match(x.hold))) return "";
         const st = hold[0].status;
         return `<div class="pulje"><div class="pulje-titel">${esc(p)}<span class="status ${st === "Afgjort" ? "s-ok" : "s-afv"}">${esc(st)}</span></div>
           ${hold.map(x => holdtabel(x, rn)).join("")}</div>`;
       }).join("")}</div>`;
-    }).join("")}</details>`;
+    }).join("");
   }
 
   function tegnRunder(dv) {
-    const hs = data.holdscorer.filter((x) => x.disciplin === discPdf && x.division === dv);
+    const hs = data.holdscorer.filter((x) => x.disciplin === discPdf && x.division === dv && (!pdfRunde || x.runde === pdfRunde));
     const runder = [...new Set(hs.map((x) => x.runde))].sort((a, b) => a - b);
-    return `<details><summary>Holdscorer pr. runde og tællende skytter</summary>${runder.map((rn) =>
-      `<div class="runde"><h3>Runde ${rn}</h3>${hs.filter((x) => x.runde === rn && match(x.hold))
-        .sort((a, b) => b.score - a.score).map(x => holdtabel(x, rn)).join("")}</div>`).join("")}</details>`;
+    if (!runder.length) return `<p>Ingen offentliggjorte holdresultater i udvalget.</p>`;
+    return runder.map((rn) =>
+      `<div class="runde"><h3>Runde ${rn}</h3>${hs.filter((x) => x.runde === rn)
+        .sort((a, b) => b.score - a.score).map(x => holdtabel(x, rn)).join("")}</div>`).join("");
   }
 
   function tegnIndiv() {
@@ -292,7 +301,7 @@ let data,discPdf,division;
     let maks = 0; rk.forEach((x) => x.runder.forEach((v, i) => { if (v != null) maks = Math.max(maks, i + 1); }));
     const klasser = [...new Set(rk.map((x) => x.klasse))];
     return klasser.map((kl) => {
-      const r = rk.filter((x) => x.klasse === kl && match(x.navn, x.forening));
+      const r = rk.filter((x) => x.klasse === kl);
       if (!r.length) return "";
       return `<section class="kort"><h2>${esc(kl)}</h2><table><thead><tr><th>Plac.</th><th>Navn</th><th>Forening</th>
         ${Array.from({ length: maks }, (_, i) => `<th class="tal">R${i + 1}</th>`).join("")}<th class="tal">Total</th></tr></thead><tbody>
@@ -307,10 +316,8 @@ let data,discPdf,division;
     const divisioner = [...new Set([...data.stilling, ...data.kampe, ...data.holdscorer]
       .filter(x => x.disciplin === discPdf && (!division || x.division === division)).map(x => x.division))].sort((a,b) => a.localeCompare(b,"da"));
     return divisioner.map(dv => {
-      const hold = data.stilling.filter(x => x.disciplin === discPdf && x.division === dv);
-      const harKampe = data.kampe.some(x => x.disciplin === discPdf && x.division === dv);
+      const harKampe = data.kampe.some(x => x.disciplin === discPdf && x.division === dv && (!pdfRunde || x.runde === pdfRunde));
       return `<section class="kort"><h2>${esc(divNavn(dv))}</h2>
-        ${hold.length ? `<p>${hold.map(x => esc(x.hold)).join(" · ")}</p>` : ""}
         ${harKampe ? tegnKampe(dv) : tegnRunder(dv)}</section>`;
     }).join("");
   }
@@ -326,6 +333,8 @@ let data,discPdf,division;
 
   window.aabnPdf = async () => {
     $("pdfStatus").textContent = "Henter offentliggjorte resultater …";
+    $("pdfRunde").replaceChildren(new Option("Alle runder", ""), ...Array.from({ length: 7 }, (_, i) => new Option(`Runde ${i + 1}`, i + 1)));
+    $("pdfRunde").value = String(rn);
     $("pdfDisciplin").replaceChildren();
     $("pdfDivision").replaceChildren();
     $("pdfPrint").disabled = true;
@@ -341,6 +350,9 @@ let data,discPdf,division;
       $("pdfPrint").disabled = !data.discipliner.length;
     } catch (e) { $("pdfStatus").textContent = e.message; }
   };
+  $("pdfIndhold").addEventListener("change", () => {
+    $("pdfRundeValg").hidden = !["alle", "kampe"].includes($("pdfIndhold").value);
+  });
   $("pdfDisciplin").addEventListener("change", valg);
   $("pdfDivision").addEventListener("change", () => {
     if ($("pdfDivision").value && $("pdfIndhold").value === "individuel") $("pdfIndhold").value = "alle";
@@ -353,6 +365,7 @@ let data,discPdf,division;
     knap.disabled = true;
     try {
       division = $("pdfDivision").value;
+      pdfRunde = Number($("pdfRunde").value);
       const rapporter = [["individuel","Individuel stilling",tegnIndiv],
         ["hold","Holdstilling",()=>tegnHold(false)],
         ["kampe","Divisions- og kampoversigt",divisionsOversigt]];
@@ -363,19 +376,20 @@ let data,discPdf,division;
           <strong>ISSF Pistol Komité · Pistolkomitéen</strong><h1>Danmarksturneringen</h1>
           <p>${esc(data.saeson)} · ${esc(d)} · ${esc(titel)}${division ? " · "+esc(divNavn(division)) : ""}</p></header>${vis()}</article>`).join("");
       }).join("");
-      $("pdfArk").querySelectorAll("details").forEach(d => d.open = true);
       discPdf = gammelDisc;
         $("pdfStatus").textContent = "Indlæser logo …";
       await Promise.race([
         Promise.all([...$("pdfArk").querySelectorAll("img")].map(img => img.decode())),
         new Promise((_, reject) => setTimeout(() => reject(new Error("Logoet svarer ikke")), 8000))
-      ]);
+      ]).catch(() => $("pdfArk").querySelectorAll("img").forEach(img => {
+        if (!img.complete || !img.naturalWidth) img.remove();
+      }));
       if (!$("pdfValg").open) return;
       $("pdfValg").close();
       document.body.classList.add("pdf-aktiv");
       try { window.print(); } finally { document.body.classList.remove("pdf-aktiv"); }
     } catch {
-      $("pdfStatus").textContent = "Udskriften kunne ikke klargøres med logo. Prøv igen.";
+      $("pdfStatus").textContent = "Udskriften kunne ikke klargøres. Prøv igen.";
     } finally {
       discPdf = gammelDisc;
         knap.disabled = false;
