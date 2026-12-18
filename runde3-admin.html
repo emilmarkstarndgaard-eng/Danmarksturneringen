@@ -103,6 +103,9 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   #clubAccessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
   #nameReview {width:min(620px,94vw)}
   #nameReview article {border-top:1px solid #d5e0e6;padding:10px 0;overflow-wrap:anywhere}
+  #directNameDialog {width:min(500px,94vw)}
+  #directNameForm label {display:block}
+  #directNameForm input {display:block;width:100%;margin:6px 0}
 </style>
 <header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
@@ -172,6 +175,16 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
  <p id="nameReviewStatus" role="status"></p>
  <div id="nameReviewList"></div>
  <form method="dialog"><button>Luk</button></form>
+</dialog>
+<dialog id="directNameDialog" aria-labelledby="directNameTitle">
+ <form id="directNameForm">
+  <h2 id="directNameTitle">Ret skyttens navn</h2>
+  <p id="directNameBefore"></p>
+  <label>Korrekt fulde navn<input id="directNameValue" required maxlength="120"></label>
+  <p id="directNameStatus" role="status"></p>
+  <button type="submit" class="on" id="directNameSave">Gem navnerettelse</button>
+  <button type="button" onclick="$('directNameDialog').close()">Annuller</button>
+ </form>
 </dialog>
 <div id="pdfArk"></div>
 <script src="config.js"></script><script>
@@ -283,7 +296,7 @@ function drawClubs(){
  const n=t?t.len:p.len,role=m?m.role:'Individuel';
  let status=r?(r.public?'Offentlig':r.ok?'Låst':'Kladde'):t&&other?'På '+esc(other.h):missing?(m?.role==='Reserve'?'Reserve':'Mangler'):records.length?'Se anden række':'Ingen række';
  const args=row?all.indexOf(row):null,btn=!row&&m?.reserve_fremad&&!state.released&&!records.length?'<button onclick="enterReserve('+p.sk+','+t.id+')">Indtast</button>':row&&(r||!state.released)?'<button onclick="change('+args+',false,'+(t?t.id:'-1')+')">'+(r?'Ret':'Indtast')+'</button>'+(missing?'<button onclick="change('+args+',true,'+(t?t.id:'-1')+')">Nul</button>':''):'–';
- return [esc(p.name)+'<small>'+esc(role)+' · '+esc(p.class)+'</small>',status,...Array.from({length:6},(_,i)=>i<n?esc(r?.v?.[i]):''),r?'<b>'+total(r)+'</b>':'–',participationBox(r,t,'team'),participationBox(r,t,'ind'),btn+approveBtn(r)]
+ return [esc(p.name)+'<small>'+esc(role)+' · '+esc(p.class)+'</small>',status,...Array.from({length:6},(_,i)=>i<n?esc(r?.v?.[i]):''),r?'<b>'+total(r)+'</b>':'–',participationBox(r,t,'team'),participationBox(r,t,'ind'),btn+approveBtn(r)+directNameButton(p.sk)]
  }
  let html='';
  for(const t of c.teams){
@@ -382,7 +395,7 @@ function draw(){
  $('body').innerHTML=block('Holdkontrol · inklusive kladder',['Hold','Markeret til hold','Mangler til tre','Skytter uden resultat'],teams.filter(h=>all.some(r=>r.h===h&&match(r))).map(h=>[esc(h),number(h),Math.max(0,3-number(h)),state.missing.filter(r=>r.h===h).map(r=>esc(r.n)).join(', ')||'–']));return}
  const a=all.filter(r=>match(r)&&(filter==='Mangler'?!r.id:filter==='Kladder'?r.id&&!r.ok:r.ok));
  $('body').innerHTML=block(filter+' · '+a.length,['Status','Skytte','Hold · inkl. kladder','Serier','Point','Handling'],a.map(r=>{
- let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' markeret til hold · '+(!r.id?esc(r.role):r.team?(r.ind?'hold og individuel':'kun hold'):r.ind?'kun individuel':'tæller ikke')+'</small>':r.id&&!r.ind?'Tæller ikke':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',state.released&&!r.id?'–':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>')]}))||'<section class="admin-empty">'+(search?'Ingen resultater matcher søgningen.':filter==='Mangler'?'Ingen manglende resultater.':filter==='Kladder'?'Ingen kladder til godkendelse.':'Ingen godkendte resultater endnu.')+'</section>'
+ let i=all.indexOf(r);return [r.public?'Offentlig':r.ok?'Låst':r.id?'Kladde':'Mangler',esc(r.n)+'<small>'+esc(r.club)+'</small>',r.h?esc(r.h)+'<small>'+number(r.h)+' markeret til hold · '+(!r.id?esc(r.role):r.team?(r.ind?'hold og individuel':'kun hold'):r.ind?'kun individuel':'tæller ikke')+'</small>':r.id&&!r.ind?'Tæller ikke':'Individuel',r.id?r.v.join(' · '):'–',r.id?total(r):'–',directNameButton(r.sk)+(state.released&&!r.id?'':approveBtn(r)+'<button onclick="change('+i+')">'+(r.id?'Ret':'Indtast')+'</button>'+(r.id?'':'<button onclick="change('+i+',true)">Nul</button>'))]}))||'<section class="admin-empty">'+(search?'Ingen resultater matcher søgningen.':filter==='Mangler'?'Ingen manglende resultater.':filter==='Kladder'?'Ingen kladder til godkendelse.':'Ingen godkendte resultater endnu.')+'</section>'
 }
 function change(i,z=false,hid=null){
  current=state.rows.concat(state.missing)[i];if(hid===-1&&!current.id){const p=state.clubs.flatMap(c=>c.people).find(p=>p.sk===current.sk);current={...current,hid:null,h:null,len:p.len}}else if(hid!=null&&!current.id){let t=state.clubs.flatMap(c=>c.teams).find(t=>t.id===hid);current={...current,hid,h:t.name,len:t.len}}editResult(current,z)
@@ -605,6 +618,44 @@ $('clubAccessForm').onsubmit=e=>{
  if(!selected)return;
  const target=selected==='new'?{club_name:$('clubAccessName').value.trim()}:{club:Number(selected)};
  changeClubAccess({action:'club_access_grant',email:$('clubAccessEmail').value.trim(),...target});
+};
+let directName;
+function directNameButton(sk){
+ return '<button type="button" onclick="openDirectName('+Number(sk)+')">Ret navn</button>';
+}
+function openDirectName(sk){
+ if(working)return;
+ const people=state.clubs.flatMap(c=>c.people);
+ const athlete=people.find(p=>p.sk===sk);
+ const row=state.rows.concat(state.missing).find(r=>r.sk===sk);
+ const before=athlete?.name||row?.n;
+ if(!before)return;
+ directName={sk,before};
+ $('directNameBefore').textContent='Nuværende navn · '+before;
+ $('directNameValue').value=before;
+ $('directNameStatus').textContent='';
+ $('directNameDialog').showModal();
+ $('directNameValue').select();
+}
+$('directNameForm').onsubmit=async e=>{
+ e.preventDefault();
+ if(working||!directName)return;
+ const name=$('directNameValue').value.trim().replace(/\s+/g,' ');
+ if(name===directName.before){$('directNameStatus').textContent='Navnet er uændret.';return}
+ if(!confirm('Ret '+directName.before+' til '+name+'? Rettelsen bliver synlig med det samme.'))return;
+ working=true;
+ $('directNameSave').disabled=true;
+ let saved=false;
+ try{
+  await rpc({action:'name_direct',...directName,name});
+  saved=true;
+  $('directNameDialog').close();
+  await loadRows();
+  msg('Skyttens navn er rettet.');
+ }catch(error){
+  if(saved)msg('Navnet er rettet. Opdatér status for at se ændringen.');
+  else $('directNameStatus').textContent=error.message;
+ }finally{working=false;$('directNameSave').disabled=false}
 };
 async function renderNameReview(){
  const entries=await rpc({action:'name_requests'});
