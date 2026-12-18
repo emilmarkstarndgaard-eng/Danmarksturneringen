@@ -1,19 +1,30 @@
-Danmarksturneringen – resultatindberetning (proof of concept)
-Statisk hjemmeside, der taler direkte med Supabase-databasen. Ingen server, ingen login: hver forening får et personligt link på formen
+# Danmarksturneringen 2026/2027
 
-https://<brugernavn>.github.io/<repo>/#f=<nøgle>
-Nøglen står efter # og sendes derfor ikke til GitHub's servere.
+[Officielle resultater](https://dkt.pistolkomiteen.dk/) · [Turneringsadministration](https://dkt.pistolkomiteen.dk/runde3-admin.html)
 
-Filer
-index.html – selve indberetningssiden (kræver foreningslink). Åbnes siden uden foreningslink, sendes man automatisk videre til resultater.html
-resultater.html – offentlig resultatside (intet link nødvendigt)
-config.js – Supabase-adresse og offentlig nøgle (Publishable / anon)
-Vigtigt
-Læg ALDRIG SQL-filerne (fx 11_data_2026_2027.sql) eller andre filer med skytternes navne i et offentligt repository.
-Læg ALDRIG "secret" / "service_role"-nøglen i config.js.
-Offentlig resultatside (resultater.html)
-Upload resultater.html til samme repository som index.html. Den bruger den samme config.js. Siden ligger derefter på https://emilmarkstarndgaard-eng.github.io/Danmarksturneringen/resultater.html.
+Den offentlige adresse åbner sæsonoversigten med holdstillinger, kampe og individuelle resultater. **Adminlogin** på resultatsiden åbner administrationssiden. Foreningerne bruger deres eksisterende personlige indberetningslink.
 
-Siden viser kun godkendte resultater: stillinger, kampe, tællende skytter og individuelle lister pr. klasse.
-Den kan ikke ændre noget. Den kalder kun databasefunktionen hent_resultater.
-Kræver, at 20_resultatberegning.sql er kørt i Supabase.
+## Behandl en runde
+
+1. Log ind med den godkendte turneringskonto. Vælg disciplin og runde, og klik **Vis runde**.
+2. Gennemgå **Mangler**, **Kladder**, **Hold** og **Foreninger**. I foreningsvisningen kan du kontrollere holdkort og godkende en forenings kladder samlet.
+3. Godkend resultaterne. Det låser resultaterne for foreningen. Brug **Forhåndsvis runde** til at kontrollere kampene og listerne.
+4. Klik **Offentliggør runde**, og kontrollér disciplin og runde i dialogen. Publiceringen gør resultaterne synlige på den offentlige adresse. Manglende resultater får kun et nul, hvis en administrator registrerer det.
+5. Under **PDF / Gem sæt** kan du udskrive én rapport eller hente det samlede sæt som ZIP. Rapporterne bruger offentliggjorte resultater.
+
+## Overdragelse
+
+Administratoradgang kontrolleres i Supabase, hvor administratorfunktionen `public.dkt3` i dag er knyttet til den godkendte turneringskonto. Ved et personskifte skal projektets Supabase-ansvarlige godkende den nye konto og opdatere adgangskontrollen. Stien `runde3-admin.html` er adgangsvejen for både nye og eksisterende adminlinks og bruges på tværs af runder.
+
+## Teknisk oversigt
+
+| Fil | Funktion |
+| --- | --- |
+| `index.html` | Indgang til den offentlige oversigt eller til foreningsindberetning via personligt link |
+| `resultater.html` | Offentlig sæsonoversigt med offentliggjorte resultater fra `hent_resultater` |
+| `runde3-admin.html` | Login, behandling af indberetninger og PDF-eksport |
+| `runde3-live.html` | Særskilt rundeside og skærmvisning til eksisterende links |
+| `forening.html` | Indberetning med foreningslink |
+| `config.js` | Supabase-projektets adresse og offentlige klientnøgle |
+
+Sitet er statisk og bruger Supabase til data og adgangskontrol. Foreningsnøgler, servernøgler og lokale dataeksporter hører til uden for det offentlige repository.
