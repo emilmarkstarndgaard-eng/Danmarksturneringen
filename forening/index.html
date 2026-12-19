@@ -7,23 +7,26 @@
 <meta name="robots" content="noindex">
 <title>Danmarksturneringen – resultatindberetning</title>
 <style>
-  :root { --navy:#1f3864; --gron:#1e7b34; --rod:#b3261e; --gul:#8a6100; --graa:#f3f4f6; }
+  :root { --navy:#102e42; --teal:#086c62; --accent:#21b698; --tekst:#142d40; --kant:#b8cbd1; --gron:#1e7b34; --rod:#b3261e; --gul:#8a6100; --graa:#e8f2f3; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; color:#1b1b1b; background:#fafafa; }
-  header { background:var(--navy); color:#fff; padding:16px 20px; }
-  header h1 { margin:0; font-size:1.3rem; }
+  body { margin:0; font:16px/1.45 system-ui,sans-serif; color:var(--tekst); background:#f0f4f6; }
+  header { background:var(--navy); color:#fff; padding:22px 18px; border-bottom:5px solid var(--accent); }
+  header h1 { margin:0; font-size:clamp(23px,4vw,36px); }
   header p { margin:4px 0 0; opacity:.85; font-size:.95rem; }
-  main { max-width:1100px; margin:0 auto; padding:20px; }
-  .kort { background:#fff; border:1px solid #ddd; border-radius:8px; padding:16px; margin-bottom:16px; }
+  main { max-width:1260px; margin:0 auto; padding:18px; }
+  .kort { background:#fff; border:1px solid #d5e0e6; border-radius:12px; padding:18px; margin-bottom:16px; overflow-x:auto; }
   .raekke { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
   label.felt { font-weight:600; }
-  select, input[type=number] { font-size:1rem; padding:6px; border:1px solid #bbb; border-radius:4px; }
+  select, input[type=number] { font:inherit; color:inherit; padding:6px 8px; border:1px solid var(--kant); border-radius:7px; background:#fff; }
+  input[type=checkbox] { width:21px; height:21px; accent-color:var(--teal); vertical-align:middle; cursor:pointer; }
+  input[type=checkbox]:disabled { cursor:default; }
+  td:has(input[type=checkbox]) { text-align:center; }
   input[type=number] { width:4.2em; text-align:right; }
   input:disabled { background:#eee; color:#666; }
   input.fejl { border-color:var(--rod); background:#fdecea; }
-  table { border-collapse:collapse; width:100%; }
-  th, td { padding:6px 6px; border-bottom:1px solid #e5e5e5; text-align:left; vertical-align:middle; }
-  th { background:var(--graa); font-size:.85rem; }
+  table { border-collapse:collapse; width:100%; font-size:15px; font-variant-numeric:tabular-nums; }
+  th, td { padding:10px 8px; border-bottom:1px solid #dee7ea; text-align:left; vertical-align:middle; }
+  th { background:var(--graa); font-size:inherit; }
   td.tal, th.tal { text-align:right; }
   .total { font-weight:700; min-width:3.5em; display:inline-block; text-align:right; }
   .status { font-size:.8rem; padding:2px 8px; border-radius:10px; white-space:nowrap; }
@@ -33,9 +36,12 @@
   .s-andet { background:#eee; color:#555; }
   .s-aendret { background:#fde7d9; color:#8a3b00; }
   .reserve td:first-child::after { content:" (reserve)"; color:#777; font-size:.8rem; }
-  button { font-size:1rem; padding:10px 18px; border-radius:6px; border:0; cursor:pointer; }
-  .primaer { background:var(--navy); color:#fff; }
-  .sekundaer { background:#e5e7eb; }
+  button, header a { font:inherit; font-weight:600; padding:9px 13px; border-radius:7px; border:1px solid var(--kant); cursor:pointer; }
+  button:not(:disabled):hover { background:var(--teal); color:#fff; }
+  :is(button,input,select,summary,a):focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  .primaer { background:var(--teal); color:#fff; border-color:var(--teal); }
+  .primaer:not(:disabled):hover { background:#06594f; }
+  .sekundaer { background:#fff; color:var(--tekst); }
   button:disabled { opacity:.5; cursor:default; }
   .besked { padding:12px; border-radius:6px; margin-bottom:16px; }
   .ok { background:#dff6dd; color:#0f4d1f; }
@@ -45,26 +51,27 @@
   .opsum b { font-size:1.2rem; }
   .skjult { display:none; }
   .hold-titel { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
-  .hold-titel h2 { margin:0; font-size:1.1rem; color:var(--navy); }
-  .hold-titel span { font-size:.9rem; color:#555; }
+  .hold-titel h2 { margin:0; font-size:1.25rem; color:var(--tekst); }
+  .hold-titel span { font-size:.9rem; color:#456174; }
   details > summary { cursor:pointer; font-weight:700; color:var(--navy); font-size:1.1rem; }
-  .soeg { padding:6px; font-size:1rem; border:1px solid #bbb; border-radius:4px; margin:8px 0; width:100%; max-width:320px; }
+  .soeg { padding:6px; font-size:1rem; border:1px solid var(--kant); border-radius:7px; margin:8px 0; width:100%; max-width:320px; }
   @media (max-width:700px) { input[type=number] { width:3.4em; } th, td { padding:4px 3px; } }
-  body { background:#f3f6fa; }
-  header .header-inner { max-width:1100px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap; }
-  header a { color:#fff; }
-  .kort { border-color:#dbe4ed;border-radius:12px; }
+  header .header-inner { max-width:1224px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap; }
+  header a { display:inline-block; color:#fff; border-color:#7893a3; text-decoration:none; }
+  header a:hover { background:#22495e; }
+  header :is(a,button):focus-visible { outline-color:var(--accent); }
   #login { max-width:430px;margin:26px auto;padding:24px; }
   #login h2 { margin-top:0; }
   #login label { display:block;font-weight:600;margin:12px 0; }
-  #login input { display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #aebccd;border-radius:6px;font:inherit; }
+  #login input { display:block;width:100%;margin-top:4px;padding:9px;border:1px solid var(--kant);border-radius:7px;font:inherit; }
   .login-actions { display:flex;gap:8px;flex-wrap:wrap; }
-  .intro { color:#41536b;line-height:1.55; }
+  .intro { color:#456174;line-height:1.55; }
   #logout { margin-left:8px; }
   #nameDialog {width:min(480px,94vw);border:1px solid #dbe4ed;border-radius:12px;padding:22px}
   #nameDialog label {display:block;margin:12px 0}
   #nameDialog :is(input,textarea) {display:block;width:100%;margin-top:5px;padding:8px;font:inherit}
-  .name-link {padding:2px 0;background:none;color:var(--navy);font-size:.8rem;text-decoration:underline}
+  #nameDialog::backdrop {background:#102e4290}
+  .name-link {padding:3px 8px;margin-top:3px;background:#fff;color:var(--tekst);font-size:.8rem}
 </style>
 </head>
 <body>
