@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Opret foreningskonto – Danmarksturneringen</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0;padding:24px 16px;background:#f0f4f6;color:#142d40;font:16px/1.5 system-ui,sans-serif; }
+  main { max-width:430px;margin:26px auto;padding:24px;background:white;border:1px solid #d5e0e6;border-radius:12px; }
+  h1 { margin-top:0;font-size:1.5rem;line-height:1.25; }
+  label { display:block;margin-top:12px;font-weight:600; }
+  input { display:block;width:100%;margin-top:4px;padding:9px;border:1px solid #b8cbd1;border-radius:7px;font:inherit; }
+  button { margin-top:16px;padding:9px 13px;border:1px solid #086c62;border-radius:7px;background:#086c62;color:white;font:inherit;font-weight:600;cursor:pointer; }
+  button:disabled { opacity:.5;cursor:default; }
+  a { color:#086c62;font-weight:700; }
+  :focus-visible { outline:2px solid #086c62;outline-offset:2px; }
+  .intro { color:#456174; }
+  .error { color:#7a1712; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Opret en foreningskonto</h1>
+  <p class="intro">Brug den mailadresse, som turneringsadministrationen har givet adgang til din forening. Vælg en adgangskode på mindst 8 tegn.</p>
+  <form id="signup">
+    <label>Mailadresse<input id="email" type="email" autocomplete="username" required></label>
+    <label>Adgangskode<input id="password" type="password" autocomplete="new-password" minlength="8" required></label>
+    <button type="submit">Opret konto</button>
+  </form>
+  <p id="status" role="status"></p>
+  <a href="/forening/">Til foreningslogin</a>
+</main>
+<script src="/config.js"></script>
+<script src="/forening/auth.js"></script>
+<script>
+  const form = document.getElementById("signup");
+  const button = form.querySelector("button");
+  const signupStatus = document.getElementById("status");
+  const config = window.DKT_CONFIG;
+  if (!config?.SUPABASE_URL || !config.SUPABASE_KEY || config.SUPABASE_KEY.startsWith("INDSÆT")) {
+    button.disabled = true;
+    signupStatus.textContent = "Siden mangler en forbindelse til turneringens database.";
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    signupStatus.classList.remove("error");
+    signupStatus.textContent = "Opretter konto …";
+    try {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value;
+      const response = await window.dktClubAuth("signup?redirect_to=" + encodeURIComponent(location.origin + "/"),
+        { email, password, data: { portal: "forening" } });
+      form.reset();
+      form.hidden = true;
+      signupStatus.textContent = response?.access_token
+        ? "Din konto er klar. Gå til foreningslogin for at logge ind."
+        : "Åbn bekræftelsesmailen, og klik på linket. Derefter kan du logge ind.";
+    } catch (error) {
+      signupStatus.classList.add("error");
+      signupStatus.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  };
+</script>
+</body>
+</html>

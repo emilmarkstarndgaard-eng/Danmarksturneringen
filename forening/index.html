@@ -64,7 +64,8 @@
   #login h2 { margin-top:0; }
   #login label { display:block;font-weight:600;margin:12px 0; }
   #login input { display:block;width:100%;margin-top:4px;padding:9px;border:1px solid var(--kant);border-radius:7px;font:inherit; }
-  .login-actions { display:flex;gap:8px;flex-wrap:wrap; }
+  .signup-link { margin:18px 0 0; }
+  .signup-link a { color:var(--teal);font-weight:700; }
   .intro { color:#456174;line-height:1.55; }
   #logout { margin-left:8px; }
   #nameDialog {width:min(480px,94vw);border:1px solid #dbe4ed;border-radius:12px;padding:22px}
@@ -89,11 +90,9 @@
     <form id="loginForm">
       <label>Mailadresse<input id="loginEmail" type="email" autocomplete="username" required></label>
       <label>Adgangskode<input id="loginPassword" type="password" autocomplete="current-password" minlength="8" required></label>
-      <div class="login-actions">
-        <button class="primaer" type="submit">Log ind</button>
-        <button class="sekundaer" type="submit" value="signup">Opret konto</button>
-      </div>
+      <button class="primaer" type="submit">Log ind</button>
     </form>
+    <p class="signup-link">Første gang her? <a href="/forening/opret-konto/">Opret en konto</a></p>
   </section>
 
   <section class="kort skjult" id="vaelg">
@@ -141,6 +140,7 @@
 </dialog>
 
 <script src="config.js"></script>
+<script src="/forening/auth.js"></script>
 <script>
 (function () {
   const C = window.DKT_CONFIG || {};
@@ -178,15 +178,7 @@
       expires: Number(response.expires_at) || Math.floor(Date.now() / 1000) + Number(response.expires_in || 0) });
   }
 
-  async function auth(path, body, access) {
-    const headers = { "Content-Type": "application/json", apikey: C.SUPABASE_KEY };
-    if (access) headers.Authorization = "Bearer " + access;
-    const res = await fetch(C.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/" + path,
-      { method: "POST", headers, body: JSON.stringify(body), signal: AbortSignal.timeout(30000) });
-    const data = await res.json().catch(() => null);
-    if (!res.ok) throw Object.assign(new Error(data?.msg || data?.message || data?.error_description || "Login mislykkedes."), { status: res.status });
-    return data;
-  }
+  const auth = window.dktClubAuth;
 
   async function accessToken() {
     if (!session) throw Object.assign(new Error("Log ind for at fortsætte."), { status: 401 });
@@ -529,25 +521,19 @@
 
   $("loginForm").onsubmit = async event => {
     event.preventDefault();
-    const signup = event.submitter?.value === "signup";
-    const form = $("loginForm"), email = $("loginEmail").value.trim(), password = $("loginPassword").value;
-    const buttons = [...form.querySelectorAll("button")];
-    buttons.forEach(button => button.disabled = true);
-    besked(signup ? "Opretter konto …" : "Logger ind …", "info");
+    const button = $("loginForm").querySelector("button");
+    const email = $("loginEmail").value.trim(), password = $("loginPassword").value;
+    button.disabled = true;
+    besked("Logger ind …", "info");
     try {
-      const response = await auth(signup ? "signup?redirect_to=" + encodeURIComponent(location.origin + "/") : "token?grant_type=password",
-        signup ? { email, password, data: { portal: "forening" } } : { email, password });
+      const response = await auth("token?grant_type=password", { email, password });
       $("loginPassword").value = "";
-      if (signup) {
-        besked("Åbn bekræftelsesmailen, og vend derefter tilbage for at logge ind.", "ok");
-        return;
-      }
       useSession(response);
       await hent();
     } catch (error) {
       besked(error.message, "err");
     } finally {
-      buttons.forEach(button => button.disabled = false);
+      button.disabled = false;
     }
   };
 
