@@ -1,10 +1,10 @@
-import {totals,pair,csvCell} from './model.mjs'
+import {totals,pair,csvCell,paymentTotals} from './model.mjs'
 const {SUPABASE_KEY:key,SUPABASE_URL:url}=window['DKT_CONFIG']
 const $=s=>document.querySelector(s)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const date=d=>d.split('-').reverse().join('.')
 const tokenKey='pistol.event.token'
-let data,event,settings,rows=[],previous=[],busy=false
+let data,event,settings,rows=[],previous=[],paymentRows=[],busy=false
 const token=()=>sessionStorage.getItem(tokenKey)
 async function request(path,body,auth=false){
  const res=await fetch(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(auth&&token()?{Authorization:'Bearer '+token()}:{})},body:JSON.stringify(body)})
@@ -16,6 +16,7 @@ async function request(path,body,auth=false){
  return value
 }
 const rpc=(action,payload)=>request('/rest/v1/rpc/pistol_portal',{action,eid:event?.id,payload},true)
+const paymentRpc=(action,payload={})=>request('/rest/v1/rpc/pistol_payments',{action,eid:event.id,payload},true)
 async function run(fn){
  if(busy)return
  busy=true
@@ -71,6 +72,7 @@ function setup(e){
  <div class="row">${check('published','Offentliggør stævne',e.published)}${check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
 async function openEvent(id){
+ paymentRows=[]
  event=data.events.find(e=>e.id===id)
  const {manager,accepting,...rest}=event
  settings=rest
@@ -81,7 +83,7 @@ async function openEvent(id){
  <p>Mixed team · ${event.mixed_shots} skud pr. skytte, ${event.mixed_shots*2} i alt. I kan kombinere foreninger og aldersklasser.</p></section>
  <details><summary>Klasser og skydetider</summary><p>Du vælger selv klasse. Seniorer kan også vælge Herre eller Dame.</p>
  ${table(['Klasse','Skud','Minutter','Fatning og stilling'],data.classes.map(c=>[c.label,c.shots,c.minutes,c.stance]))}</details>
- ${manager?setup(event)+'<section id="overview"></section>':''}
+ ${manager?setup(event)+'<section id="overview"></section><details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  <div id="receipt" role="status"></div>
  ${data.mail?`<section><h2>${manager?'Tilmeldinger':'Mine skytter'}</h2>
  <p>Tilføj begge skytter for et komplet hold, og vælg derefter makker. En skytte uden makker betaler først holdgebyr, når holdet er samlet.</p>
@@ -94,6 +96,25 @@ async function openEvent(id){
   if(!manager&&accepting&&!rows.length)add()
   else draw()
  }
+ if(manager)await refreshPayments()
+}
+async function refreshPayments(){
+ paymentRows=await paymentRpc('list')
+ drawPayments()
+}
+function drawPayments(){
+ const q=($('#payment-search')?.value||'').trim().toLowerCase()
+ const t=paymentTotals(paymentRows)
+ const items=paymentRows.filter(r=>[r.label,r.club].join(' ').toLowerCase().includes(q))
+ const body=items.map(r=>{
+  const label=r.item_key.startsWith('m:')?'Mixed team':'Individuel'
+  const state=r.due===null?'Afmeldt – afklar betaling':r.paid===null?'Ikke betalt':r.paid!==r.due?'Gebyr ændret – afklar':'Betalt'
+  const action=r.paid===null?btn('payment-cash','Kontant',r.item_key)+btn('payment-mobilepay','MobilePay',r.item_key):btn('payment-void','Fortryd registrering',r.payment_id,'danger')
+  return `<tr><td>${esc(r.label)}<br><small>${esc(r.club)} · ${label}</small></td><td>${r.due??'–'}</td><td>${r.paid??'–'}${r.method?' · '+(r.method==='cash'?'Kontant':'MobilePay'):''}</td><td>${state}</td><td><div class="row">${action}</div></td></tr>`
+ }).join('')
+ $('#payments').innerHTML=`<div class="grid">${[[t.due,'Forventet gebyr'],[t.paid,'Registreret betalt'],[t.remaining,'Mangler']].map(([n,l])=>`<article><b class="metric">${n} kr.</b>${l}</article>`).join('')}</div>
+ ${t.exceptions?`<p class="notice">${t.exceptions} betalinger kræver afklaring pga. ændringer eller afmelding.</p>`:''}
+ <div class="scroll"><table><thead><tr><th>Skytte / hold</th><th>Gebyr (kr.)</th><th>Betalt (kr.)</th><th>Status</th><th>Handling</th></tr></thead><tbody>${body}</tbody></table></div>${items.length?'':'<p>Ingen betalingsposter.</p>'}`
 }
 function add(){
  rows.push({id:crypto.randomUUID(),person:'',club:rows.at(-1)?.club||'',category:'',contact:event.manager?'':data.mail,individual:true,mixed:false,partner:null})
@@ -142,6 +163,7 @@ function csv(){
 document.addEventListener('input',({target:t})=>{
  if(!(t instanceof HTMLInputElement||t instanceof HTMLSelectElement))return
  if(t.matches('#search,#filter'))return filter()
+ if(t.matches('#payment-search'))return drawPayments()
  const el=t.closest('[data-person]')
  if(!el)return
  $('#receipt').replaceChildren()
@@ -174,6 +196,19 @@ document.addEventListener('click',({target:t})=>{
  if(action==='open')await openEvent(id)
  if(action==='back')await load()
  if(action==='csv')csv()
+ if(action==='payment-refresh')await refreshPayments()
+ if(action==='payment-cash'||action==='payment-mobilepay'){
+  const r=paymentRows.find(x=>x.item_key===id)
+  if(!r||r.paid!==null||r.due===null)return
+  const method=action==='payment-cash'?'cash':'mobilepay'
+  if(!confirm('Er '+r.due+' kr. modtaget for '+r.label+' via '+(method==='cash'?'kontant':'MobilePay')+'?'))return
+  paymentRows=await paymentRpc('record',{item_key:id,amount:r.due,method})
+  drawPayments()
+ }
+ if(action==='payment-void'&&confirm('Fortryd betalingsregistreringen? Dette tilbagebetaler ikke penge. Afklar selv en eventuel tilbagebetaling.')){
+  paymentRows=await paymentRpc('void',{id})
+  drawPayments()
+ }
  if(action==='add'){resetFilter();add();$('#receipt').replaceChildren()}
  if(action==='remove'&&confirm('Fjern skytten? Ændringen træder i kraft, når du gemmer.')){
  pair(rows,id,null);rows=rows.filter(r=>r.id!==id);draw();$('#receipt').replaceChildren()
@@ -200,6 +235,7 @@ document.addEventListener('submit',e=>{
  previous=await rpc('save',{event:settings,previous,rows})||[]
  rows=structuredClone(previous)
  draw()
+ if(event.manager)await refreshPayments()
  $('#receipt').innerHTML='<section><h2>Gemt · '+esc(event.title)+'</h2>'+$('#total').outerHTML.replace('id="total"','')+
  table(['Navn','Forening','Klasse','Individuel','Mixed team'],rows.map(r=>[r.person,r.club,category(r.category),r.individual?'Ja':'Nej',mate(r)]))+'<p>'+esc(event.payment)+'</p></section>'
  $('#receipt').scrollIntoView()
