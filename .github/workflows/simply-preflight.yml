@@ -19,5 +19,47 @@ jobs:
           dir="$(mktemp -d)"
           trap 'rm -rf "$dir"' EXIT
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$dir/key"
-          touch "$dir/known_hosts"
-          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; for d in public_html public_html/dkt public_html/rang public_html/staevner; do test -d "$d" && test -w "$d" || exit 1; done; echo "Hosting directories verified"'
+          # A TLS-authenticated validating resolver avoids runner-local DNS limitations.
+          curl --fail --silent --show-error --max-time 15 --proto '=https' \
+            'https://dns.google/resolve?name=ssh.simply.com&type=44&cd=0&do=1' > "$dir/sshfp.json"
+          ssh-keyscan -T 10 -t ed25519 ssh.simply.com > "$dir/candidates"
+          python3 - "$dir/sshfp.json" "$dir/candidates" "$dir/known_hosts" <<'PY'
+          import base64
+          import hashlib
+          import json
+          import re
+          import sys
+          from pathlib import Path
+          
+          host = "ssh.simply.com"
+          dns = json.loads(Path(sys.argv[1]).read_text())
+          if dns.get("Status") != 0 or dns.get("AD") is not True or dns.get("TC") is not False:
+              sys.exit("DNSSEC validation unavailable; refusing SSH connection")
+          if not any(q.get("name", "").rstrip(".").lower() == host and q.get("type") == 44 for q in dns.get("Question", [])):
+              sys.exit("Unexpected SSHFP DNS question")
+          fingerprints = set()
+          for record in dns.get("Answer", []):
+              if record.get("type") != 44 or record.get("name", "").rstrip(".").lower() != host:
+                  continue
+              parts = record.get("data", "").lower().split()
+              if len(parts) == 3 and parts[:2] == ["4", "2"] and re.fullmatch(r"[0-9a-f]{64}", parts[2]):
+                  fingerprints.add(parts[2])
+          if not fingerprints:
+              sys.exit("No DNSSEC-validated ED25519 SHA-256 SSHFP record")
+          matches = set()
+          for line in Path(sys.argv[2]).read_text().splitlines():
+              parts = line.split()
+              if len(parts) < 3 or parts[:2] != [host, "ssh-ed25519"]:
+                  continue
+              try:
+                  blob = base64.b64decode(parts[2], validate=True)
+              except ValueError:
+                  continue
+              if hashlib.sha256(blob).hexdigest() in fingerprints:
+                  matches.add(" ".join(parts[:3]))
+          if not matches:
+              sys.exit("Server host key does not match DNSSEC-validated SSHFP")
+          Path(sys.argv[3]).write_text("\n".join(sorted(matches)) + "\n")
+          print("DNSSEC-validated ED25519 server key verified")
+          PY
+          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; for d in public_html public_html/dkt public_html/rang public_html/staevner; do test -d "$d" && test -w "$d" || exit 1; done; echo "Hosting directories verified"'
