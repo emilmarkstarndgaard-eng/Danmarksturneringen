@@ -20,7 +20,7 @@ test('Guest registration needs no login; edit and administration have separate l
  const event={id:'event-1',title:'Test stævne',day:'2027-02-07',deadline:'2027-02-05',venue:'Aarhus',discipline:'10 m',individual_fee:100,team_fee:100,published:true,opened:true,accepting:true,manager:false,marking:'SIUS',active:50,lanes:53,mixed_shots:30,payment:'På stævnedagen',description:'<test> Arrangørinfo'}
  globalThis.fetch=async(url,args)=>{
   const body=JSON.parse(args.body);requests.push({url,body})
-  if(url.endsWith('/verify')&&body.token==='111111')return {ok:false,status:403,json:async()=>({error_code:'otp_expired'})}
+  if(url.endsWith('/verify')&&body.token==='11111111')return {ok:false,status:403,json:async()=>({error_code:'otp_expired'})}
   const response=url.includes('/otp')?{}:url.endsWith('/verify')||url.includes('grant_type=password')?{access_token:'test-session'}:
   url.includes('pistol_register')?body.payload.rows.map(r=>({...r,person:'Test',club:'Test',category:6,contact:body.payload.email})):
   body.action==='read'?[]:{mail:args.headers.Authorization?'test@example.invalid':null,events:[event],classes:[{id:6,label:'Herre'}],clubs:[]}
@@ -60,13 +60,17 @@ test('Guest registration needs no login; edit and administration have separate l
  assert.equal(otp.body.create_user,true)
  assert.equal(otp.body.code_challenge_method,undefined)
  assert.match(nodes.get('#auth-panel').innerHTML,/autocomplete="one-time-code"/)
- handlers.submit({preventDefault(){},target:new Form('login','verify',{code:'111111'})})
+ assert.match(nodes.get('#auth-panel').innerHTML,/maxlength="10"/)
+ handlers.submit({preventDefault(){},target:new Form('login','verify',{code:'12345'})})
+ await waitFor(()=>nodes.get('#error').textContent.includes('Indtast engangskoden'))
+ assert.equal(requests.filter(r=>r.url.endsWith('/verify')).length,0)
+ handlers.submit({preventDefault(){},target:new Form('login','verify',{code:'11111111'})})
  await waitFor(()=>nodes.get('#error').textContent.includes('forkert eller udløbet'))
  assert.equal(sessionStorage.getItem('pistol.event.token'),null)
- handlers.submit({preventDefault(){},target:new Form('login','verify',{code:'012345'})})
+ handlers.submit({preventDefault(){},target:new Form('login','verify',{code:'01234567'})})
  await waitFor(()=>nodes.get('#account').innerHTML.includes('Log ud'))
  const verification=requests.filter(r=>r.url.endsWith('/verify')).at(-1)
- assert.deepEqual(verification.body,{email:'test@example.invalid',token:'012345',type:'email'})
+ assert.deepEqual(verification.body,{email:'test@example.invalid',token:'01234567',type:'email'})
  assert.equal(sessionStorage.getItem('pistol.event.token'),'test-session')
  assert.match(nodes.get('#content').innerHTML,/Mine skytter/)
  // Reload a signed-out page to exercise the separate administrator login.

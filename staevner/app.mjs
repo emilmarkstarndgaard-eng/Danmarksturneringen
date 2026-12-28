@@ -47,7 +47,7 @@ function loginView(sent=false){
  const title=password?'Administratorlogin':'Ændr din tilmelding'
  const content=sent?`<h2>Indtast engangskoden</h2><p>Hvis e-mailen kan modtage en kode, sender vi den til <strong>${esc(loginEmail)}</strong>. Indtast koden her uden at klikke på et loginlink.</p>
  <form id="login" data-mode="verify">
- <label for="login-code">Sekscifret engangskode</label><input id="login-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="000000">
+ <label for="login-code">Engangskode</label><input id="login-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" required autocomplete="one-time-code" placeholder="Indtast koden fra mailen">
  <button class="auth-submit" type="submit">Bekræft kode</button>
  </form><p class="booking-muted">Kontrollér også spam, hvis du ikke modtager mailen.</p><button type="button" class="auth-text-button" data-action="login-edit">Send ny kode eller skift mailadresse</button>`:
  `<h2>${title}</h2><p>${password?'Log ind med din administratorkonto.':'Indtast kontaktmailen fra din tilmelding. Du får en engangskode til at ændre den.'}</p>
@@ -73,7 +73,7 @@ async function login(form){
   }
   if(mode==='verify'){
    const otp=String(code||'').trim()
-   if(!/^[0-9]{6}$/.test(otp))throw Error('Indtast den sekscifrede kode.')
+   if(!/^[0-9]{6,10}$/.test(otp))throw Error('Indtast engangskoden fra din mail.')
    session(await request('/auth/v1/verify',{email:loginEmail,token:otp,type:'email'}))
    return await load(loginEvent)
   }
