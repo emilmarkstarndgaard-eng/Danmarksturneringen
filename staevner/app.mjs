@@ -109,7 +109,14 @@ function field(key,label,value,type='text',extra=''){
  return `<label>${label}<input required name="${key}" type="${type}" value="${esc(value)}" ${extra}></label>`
 }
 const check=(key,label,value)=>`<label><input type="checkbox" name="${key}" ${value?'checked':''}> ${label}</label>`
-function setup(e){
+export function eventFacts(e){
+ const mixed=[e.mixed_shots>0?e.mixed_shots+' skud pr. skytte.':'',e.mixed_description??'Hold kan kombineres på tværs af foreninger og aldersklasser.'].filter(Boolean).join(' ')
+ const venue=[e.marking,e.manager?e.active+' aktive baner · '+(e.lanes-e.active)+' reservebaner':''].filter(Boolean).join(' · ')
+ return `<div class="event-facts"><section><h2>Betaling</h2><p>${esc(e.payment)}</p></section>
+ ${mixed.trim()?`<section><h2>Mixed team</h2><p>${esc(mixed)}</p></section>`:''}
+ ${venue.trim()?`<section><h2>Baneanlæg</h2><p>${esc(venue)}</p></section>`:''}</div>`
+}
+export function setup(e){
  return `<details class="event-setup"><summary>Stævneopsætning</summary><form id="settings">
  <div class="setup-group"><h3>Stævneoplysninger</h3><div class="grid">${[
  ['title','Stævnenavn'],['venue','Sted'],['day','Dato','date'],['deadline','Tilmeldingsfrist','date']
@@ -118,7 +125,13 @@ function setup(e){
  <div class="setup-group"><h3>Gebyrer · ${esc(e.discipline)}</h3><div class="grid">${[
  ['individual_fee','Kr. pr. individuel start'],['team_fee','Kr. pr. hold']
  ].map(([k,l])=>field(k,l,e[k],'number','min="0" max="100000"')).join('')}</div></div>
- <div class="setup-group"><h3>Baneanlæg (kun arrangør)</h3><div class="grid">${[
+ <div class="setup-group" id="event-facts-settings"><h3>Betaling og Mixed team</h3>
+ <label for="event-payment">Betalingsoplysninger</label><textarea id="event-payment" name="payment" rows="2" required maxlength="1000">${esc(e.payment)}</textarea>
+ <div class="grid">${field('mixed_shots','Antal skud pr. skytte (0 = vis ikke)',e.mixed_shots,'number','min="0" max="10000"')}</div>
+ <label for="event-mixed-description">Oplysninger om Mixed team</label><textarea id="event-mixed-description" name="mixed_description" rows="3" maxlength="1000">${esc(e.mixed_description??'Hold kan kombineres på tværs af foreninger og aldersklasser.')}</textarea>
+ <p class="event-muted">Sæt antal skud til 0 og lad teksten være tom, hvis Mixed team ikke skal vises.</p></div>
+ <div class="setup-group"><h3>Baneanlæg</h3><label>Skivesystem (vises til deltagere)<input name="marking" value="${esc(e.marking)}" maxlength="150" placeholder="F.eks. SIUS"></label>
+ <h4>Kapacitet (kun arrangør)</h4><div class="grid">${[
  ['lanes','Fysiske baner'],['active','Aktive baner']
  ].map(([k,l])=>field(k,l,e[k],'number','min="1"')).join('')}</div></div>
  <div class="row">${check('published','Offentliggør stævne',e.published)}${check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
@@ -140,7 +153,8 @@ async function openEvent(id,register=false){
  ${!showEntries&&accepting?btn('register','Tilmeld skytter',event.id,'primary'):''}
  ${!data.mail?btn('auth-change','Ændr tilmelding',event.id,'text-action'):''}
  </div></section>
- <div class="event-facts"><section><h2>Betaling</h2><p>${esc(event.payment)}</p></section><section><h2>Mixed team</h2><p>${event.mixed_shots} skud pr. skytte. Hold kan kombineres på tværs af foreninger og aldersklasser.</p></section><section><h2>Baneanlæg</h2><p>${esc(event.marking)}${manager?` · ${event.active} aktive baner · ${event.lanes-event.active} reservebaner`:''}</p></section></div>
+ ${eventFacts(event)}
+ ${manager?`<div class="event-facts-edit">${btn('edit-facts','Redigér oplysninger','','text-action')}</div>`:''}
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
  ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details><section id="overview"></section><details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  <div id="receipt" role="status"></div>
@@ -269,6 +283,13 @@ document.addEventListener('click',({target:t})=>{
   loginView()
   $('#auth-panel').scrollIntoView({block:'nearest'})
   $('#login-email').focus()
+  return
+ }
+ if(action==='edit-facts'){
+  if(!event?.manager)return
+  const details=$('.event-setup');details.open=true
+  $('#event-facts-settings').scrollIntoView({block:'start'})
+  $('#event-payment').focus({preventScroll:true})
   return
  }
  if(action==='auth-close'){$('#auth-panel').replaceChildren();return}

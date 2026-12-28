@@ -119,3 +119,10 @@
 .booking-layout :is(select,input,button):focus-visible{outline:3px solid #5685bc;outline-offset:3px}
 @media(max-width:850px){.booking-layout{grid-template-columns:minmax(0,1fr)}.booking-summary{position:static}.booking-summary-head{flex-direction:row;align-items:baseline;justify-content:space-between}.booking-summary-head strong{font-size:1.5rem}}
 @media(max-width:480px){.booking-section{padding:12px}.booking-shooter,.booking-team{padding:10px}.booking-choices{display:grid;grid-template-columns:1fr}}
+.event-facts{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.event-facts p{white-space:pre-wrap;overflow-wrap:anywhere}
+.event-facts-edit{display:flex;justify-content:flex-end;margin:-9px 0 12px}
+#event-facts-settings{scroll-margin-top:16px}
+#event-facts-settings textarea{min-height:64px;margin:6px 0 14px}
+#event-facts-settings .event-muted{font-size:.85rem;margin:0}
+.event-setup h4{font-size:.9rem;margin:16px 0 8px}
