@@ -62,3 +62,10 @@
  .event-prices strong{font-size:1.25rem}
  .auth-compact{max-width:none;padding:20px}
 }
+.event-description p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:0}
+.event-setup[open] summary{margin-bottom:20px}
+.setup-group{padding:0 0 18px;margin:0 0 18px;border-bottom:1px solid #e1e7ef}
+.setup-group h3{font-size:1rem;margin:0 0 12px}
+.setup-group label[for="event-description"]{display:block;margin:18px 0 7px}
+.setup-group textarea{width:100%;min-height:110px;resize:vertical;font:inherit;color:inherit;padding:12px;border:1px solid #adbbcf;border-radius:8px;background:#fff}
+.setup-group textarea:focus-visible{outline:3px solid #5685bc;outline-offset:3px}
