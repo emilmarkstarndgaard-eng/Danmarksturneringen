@@ -5,7 +5,7 @@ const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const date=d=>d.split('-').reverse().join('.')
 const tokenKey='pistol.event.token'
 let data,event,settings,rows=[],previous=[],paymentRows=[],busy=false
-let loginMode='link',loginEmail=''
+let loginMode='link',loginEmail='',loginEvent=null,guestMode=false
 const token=()=>sessionStorage.getItem(tokenKey)
 async function request(path,body,auth=false){
  const res=await fetch(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(auth&&token()?{Authorization:'Bearer '+token()}:{})},body:JSON.stringify(body)})
@@ -35,31 +35,22 @@ function session(result){
  if(!result.access_token)throw Error('Linket er udløbet. Bed om et nyt.')
  sessionStorage.setItem(tokenKey,result.access_token)
 }
+function accountView(){
+ $('#account').innerHTML=data.mail?`<div class="portal-actions"><span class="account-email">${esc(data.mail)}</span>${btn('logout','Log ud','','text-action')}</div>`:
+ `<div class="portal-actions">${btn('auth-change','Ændr tilmelding','','text-action')}${btn('auth-admin','Administration','','text-action')}</div><div id="auth-panel"></div>`
+}
 function loginView(sent=false){
  const password=loginMode==='password'
- const intro=`<div class="auth-intro">
- <span class="auth-intro-label">Pistolkomitéen</span>
- <h1>Stævneportalen</h1>
- <p>Tilmeld individuelt og mixed teams, og få overblik over dine tilmeldinger.</p>
- <div class="auth-intro-note"><strong>Første gang her?</strong><span>Du behøver ikke oprette en konto på forhånd. Brug din e-mail til at få et engangslink.</span></div>
- </div>`
- const content=sent?`<div class="auth-sent" role="status">
- <span class="auth-mail-icon" aria-hidden="true">✉</span>
- <h2>Se din indbakke</h2><p>Hvis e-mailen kan modtage et loginlink, sender vi det til <strong>${esc(loginEmail)}</strong>.</p>
- <p>Åbn linket i den samme browser for at fortsætte. Kontrollér også spam, hvis mailen ikke kommer.</p>
- <button type="button" class="auth-text-button" data-action="login-edit">Tilbage til login</button>
- </div>`:`<h2>Log ind</h2><p class="auth-subtitle">Brug din kontaktmail for at tilmelde skytter eller se dine tilmeldinger.</p>
- <div class="auth-modes" role="group" aria-label="Loginmetode">
- <button type="button" data-action="mode-link" aria-pressed="${!password}">Engangslink</button>
- <button type="button" data-action="mode-password" aria-pressed="${password}">Adgangskode</button>
- </div>
+ const title=password?'Administratorlogin':'Ændr din tilmelding'
+ const content=sent?`<h2>Se din indbakke</h2><p>Hvis e-mailen kan modtage et loginlink, sender vi det til <strong>${esc(loginEmail)}</strong>.</p>
+ <p>Åbn linket i den samme browser. Kontrollér også spam.</p><button type="button" class="auth-text-button" data-action="login-edit">Tilbage</button>`:
+ `<h2>${title}</h2><p>${password?'Log ind med din administratorkonto.':'Indtast kontaktmailen fra din tilmelding. Du får et engangslink til at ændre den.'}</p>
  <form id="login" data-mode="${loginMode}">
  <label for="login-email">E-mailadresse</label><input id="login-email" type="email" name="email" required autocomplete="email" placeholder="din@email.dk" value="${esc(loginEmail)}">
  ${password?`<label for="login-password">Adgangskode</label><div class="auth-password"><input id="login-password" type="password" name="password" required autocomplete="current-password"><button type="button" class="auth-password-toggle" data-action="show-password" aria-pressed="false" aria-label="Vis adgangskode">Vis</button></div>`:''}
- <button class="auth-submit" type="submit">${password?'Log ind':'Send loginlink'}</button>
- <p class="auth-help">${password?'Har du glemt din adgangskode? <button type="button" class="auth-text-button" data-action="mode-link">Brug engangslink i stedet.</button>':'Du får et sikkert link på mail. Ingen adgangskode er nødvendig.'}</p>
+ <button class="auth-submit" type="submit">${password?'Log ind':'Send engangslink'}</button>
  </form>`
- $('#account').innerHTML=`<section class="auth-shell" aria-label="Login til stævneportalen">${intro}<div class="auth-form-card">${content}</div></section>`
+ $('#auth-panel').innerHTML=`<section class="auth-compact" aria-label="${title}"><button type="button" class="auth-close" data-action="auth-close" aria-label="Luk login">×</button>${content}</section>`
 }
 async function login(form){
  const {email,password}=Object.fromEntries(new FormData(form))
@@ -72,12 +63,14 @@ async function login(form){
  try{
   if(mode==='password'){
    session(await request('/auth/v1/token?grant_type=password',{email:loginEmail,password}))
-   return await load()
+   return await load(loginEvent)
   }
   const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
   const verifier=encode(crypto.getRandomValues(new Uint8Array(48)))
   const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))
   localStorage.setItem('pistol.verifier',verifier)
+  if(loginEvent)localStorage.setItem('pistol.loginEvent',loginEvent)
+  else localStorage.removeItem('pistol.loginEvent')
   const redirect=encodeURIComponent(location.origin+'/staevner/')
   await request('/auth/v1/otp?redirect_to='+redirect,{email:loginEmail,create_user:true,code_challenge:challenge,code_challenge_method:'s256'})
   loginView(true)
@@ -90,8 +83,10 @@ const status=e=>!e.published?'Kladde · skjult':e.accepting?'Åben for tilmeldin
 const btn=(action,label,id='',cls='')=>`<button type="button" class="${cls}" data-action="${action}" data-id="${id}">${label}</button>`
 const category=id=>data.classes.find(c=>c.id===Number(id))?.label
 const mate=r=>rows.find(x=>x.id===r.partner)?.person||(r.partner?'Makker på anden tilmelding':r.mixed?'Søger makker':'–')
-const info=e=>`<h2>${esc(e.title)}</h2><p>${date(e.day)} · ${esc(e.venue)}</p><p><strong>${status(e)}</strong> · Frist ${date(e.deadline)} kl. 23.59 dansk tid</p>
-<p>${esc(e.discipline)} · Individuelt ${e.individual_fee} kr. pr. skytte · Mixed team ${e.team_fee} kr. pr. hold</p><p>${esc(e.payment)}</p>`
+const statusBadge=e=>`<span class="event-status ${e.accepting?'is-open':''}">${status(e)}</span>`
+const prices=e=>`<div class="event-prices"><div><span>Individuel</span><strong>${e.individual_fee} kr.</strong><small>pr. skytte</small></div><div><span>Mixed team</span><strong>${e.team_fee} kr.</strong><small>pr. hold</small></div></div>`
+const eventMeta=e=>`<dl class="event-meta"><div><dt>Dato</dt><dd>${date(e.day)}</dd></div><div><dt>Sted</dt><dd>${esc(e.venue)}</dd></div><div><dt>Tilmeldingsfrist</dt><dd>${date(e.deadline)} kl. 23.59</dd></div></dl>`
+const card=e=>`<section class="event-card"><div class="event-card-top"><div><h2>${esc(e.title)}</h2><p class="event-muted">${esc(e.discipline)}</p></div>${statusBadge(e)}</div>${eventMeta(e)}${prices(e)}<div class="event-card-actions">${btn('open',e.manager?'Administrér stævne':'Se stævne',e.id,e.manager||!e.accepting?'primary':'')}${!e.manager&&e.accepting?btn('register','Tilmeld skytter',e.id,'primary'):''}</div></section>`
 async function load(id){
  const hadToken=Boolean(token())
  try{data=await rpc('list')}
@@ -100,11 +95,10 @@ async function load(id){
   data=await rpc('list')
   $('#error').textContent='Din session er udløbet. Log ind igen.'
  }
- document.body.classList.toggle('auth-view',!data.mail)
- if(data.mail)$('#account').innerHTML=`<div class="row"> ${esc(data.mail)} ${btn('logout','Log ud')}</div>`
- else loginView()
+ accountView()
  if(id&&data.events.some(e=>e.id===id))return openEvent(id)
- $('#content').innerHTML=data.events.map(e=>`<section>${info(e)}${btn('open',e.manager?'Administrér stævne':'Se stævne og tilmelding',e.id,'primary')}</section>`).join('')||'<div class="events-empty">Der er ingen åbne, offentliggjorte stævner at vise lige nu.</div>'
+ event=undefined;guestMode=false
+ $('#content').innerHTML=`<div class="event-page-heading"><h1>Stævner</h1><p>Find et stævne, se programmet og tilmeld dine skytter.</p></div><div class="event-list">${data.events.map(card).join('')||'<div class="events-empty">Der er ingen offentliggjorte stævner i øjeblikket.</div>'}</div>`
 }
 function table(headers,lines){
  return `<div class="scroll"><table><thead><tr>${headers.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${lines.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
@@ -119,32 +113,45 @@ function setup(e){
  ].map(([k,l,t])=>field(k,l,e[k],t,t==='number'?'min="0"':'')).join('')}</div>
  <div class="row">${check('published','Offentliggør stævne',e.published)}${check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
-async function openEvent(id){
+async function openEvent(id,register=false){
  paymentRows=[]
  event=data.events.find(e=>e.id===id)
+ if(!event)return load()
  const {manager,accepting,...rest}=event
+ guestMode=!data.mail&&register&&accepting
+ const showEntries=Boolean(data.mail)||guestMode
  settings=rest
  previous=data.mail?await rpc('read'):[]
  rows=structuredClone(previous)
- $('#content').innerHTML=`<div class="row">${btn('back','← Alle stævner')}</div><section>${info(event)}
- <p>${esc(event.marking)} · ${event.active} aktive baner · ${event.lanes-event.active} reservebaner</p>
- <p>Mixed team · ${event.mixed_shots} skud pr. skytte, ${event.mixed_shots*2} i alt. I kan kombinere foreninger og aldersklasser.</p></section>
- <details><summary>Klasser og skydetider</summary><p>Du vælger selv klasse. Seniorer kan også vælge Herre eller Dame.</p>
- ${table(['Klasse','Skud','Minutter','Fatning og stilling'],data.classes.map(c=>[c.label,c.shots,c.minutes,c.stance]))}</details>
+ const details=`<details class="event-classes"><summary>Klasser og skydetider</summary><p>Du vælger selv klasse. Seniorer kan også vælge Herre eller Dame.</p>
+ ${table(['Klasse','Skud','Minutter','Fatning og stilling'],data.classes.map(c=>[c.label,c.shots,c.minutes,c.stance]))}</details>`
+ $('#content').innerHTML=`<div class="event-back">${btn('back','← Alle stævner','','text-action')}</div>
+ <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted">${esc(event.discipline)}</p></div>${statusBadge(event)}</div>
+ ${eventMeta(event)}${prices(event)}
+ <div class="event-card-actions">
+ ${!showEntries&&accepting?btn('register','Tilmeld skytter',event.id,'primary'):''}
+ ${!data.mail?btn('auth-change','Ændr tilmelding',event.id,'text-action'):''}
+ </div></section>
+ <div class="event-facts"><section><h2>Betaling</h2><p>${esc(event.payment)}</p></section><section><h2>Mixed team</h2><p>${event.mixed_shots} skud pr. skytte. Hold kan kombineres på tværs af foreninger og aldersklasser.</p></section><section><h2>Baneanlæg</h2><p>${esc(event.marking)} · ${event.active} aktive baner · ${event.lanes-event.active} reservebaner</p></section></div>
  ${manager?setup(event)+'<section id="overview"></section><details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  <div id="receipt" role="status"></div>
- ${data.mail?`<section><h2>${manager?'Tilmeldinger':'Mine skytter'}</h2>
+ ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?'Tilmeldinger':guestMode?'Ny tilmelding':'Mine skytter'}</h2>
+ ${guestMode?'<p>Ingen konto nødvendig. Du modtager en kvittering på din kontaktmail.</p>':''}
  <p>Tilføj begge skytter for et komplet hold, og vælg derefter makker. En skytte uden makker betaler først holdgebyr, når holdet er samlet.</p>
  ${manager?`<div class="grid"><label>Søg<input type="search" id="search" placeholder="Navn, forening eller mail"></label>
  <label>Vis<select id="filter"><option value="">Alle</option><option value="individual">Individuelle</option><option value="paired">Komplette hold</option><option value="waiting">Uden makker</option></select></label></div><div class="row">${btn('csv','Eksportér CSV')}</div>`:''}
  <datalist id="clubs">${(data.clubs||[]).map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
- <form id="entries"><fieldset ${manager||accepting?'':'disabled'}><div id="people"></div><div class="row">${btn('add','+ Tilføj skytte')}</div>
- <div id="total" class="total"></div><div class="row"><button type="submit">Bekræft og gem tilmelding</button></div></fieldset></form></section>`:'<section>Log ind med kontaktmailen ovenfor for at se eller ændre din tilmelding.</section>'}`
- if(data.mail){
+ <form id="entries"><fieldset ${manager||accepting?'':'disabled'}>
+ ${guestMode?`<label class="registration-contact">Kontaktmail<input id="registration-email" name="email" type="email" required autocomplete="email" maxlength="254" value="${esc(loginEmail)}"></label><label class="registration-trap" aria-hidden="true">Hjemmeside<input name="website" tabindex="-1" autocomplete="off"></label>`:''}
+ <div id="people"></div><div class="row">${btn('add','+ Tilføj skytte')}</div>
+ <div id="total" class="total"></div><div class="row"><button type="submit">${guestMode?'Bekræft tilmelding':'Gem tilmelding'}</button></div></fieldset></form></section>`:''}
+ ${details}`
+ if(showEntries){
   if(!manager&&accepting&&!rows.length)add()
   else draw()
  }
  if(manager)await refreshPayments()
+ if(guestMode)$('#entry-section').scrollIntoView({block:'start'})
 }
 async function refreshPayments(){
  paymentRows=await paymentRpc('list')
@@ -165,7 +172,7 @@ function drawPayments(){
  <div class="scroll"><table><thead><tr><th>Skytte / hold</th><th>Gebyr (kr.)</th><th>Betalt (kr.)</th><th>Status</th><th>Handling</th></tr></thead><tbody>${body}</tbody></table></div>${items.length?'':'<p>Ingen betalingsposter.</p>'}`
 }
 function add(){
- rows.push({id:crypto.randomUUID(),person:'',club:rows.at(-1)?.club||'',category:'',contact:event.manager?'':data.mail,individual:true,mixed:false,partner:null})
+ rows.push({id:crypto.randomUUID(),person:'',club:rows.at(-1)?.club||'',category:'',contact:event.manager?'':data.mail||'',individual:true,mixed:false,partner:null})
  draw()
  $('#people article:last-child input').focus()
 }
@@ -239,14 +246,19 @@ document.addEventListener('click',({target:t})=>{
  if(!(t instanceof HTMLButtonElement))return
  const {action,id}=t.dataset
  if(!action)return
- if(action==='mode-link'||action==='mode-password'||action==='login-edit'){
-  loginEmail=$('#login-email')?.value??loginEmail
-  loginMode=action==='mode-password'?'password':'link'
+ if(action==='auth-change'||action==='auth-admin'||action==='login-edit'){
+  loginEmail=$('#login-email')?.value??$('#registration-email')?.value??loginEmail
+  if(action!=='login-edit'){
+   loginMode=action==='auth-admin'?'password':'link'
+   loginEvent=id||event?.id||null
+  }
   $('#error').textContent=''
   loginView()
+  $('#auth-panel').scrollIntoView({block:'nearest'})
   $('#login-email').focus()
   return
  }
+ if(action==='auth-close'){$('#auth-panel').replaceChildren();return}
  if(action==='show-password'){
   const input=$('#login-password')
   const show=input.type==='password'
@@ -259,6 +271,7 @@ document.addEventListener('click',({target:t})=>{
  run(async()=>{
  if(action==='logout'){sessionStorage.removeItem(tokenKey);location.replace(location.pathname)}
  if(action==='open')await openEvent(id)
+ if(action==='register')await openEvent(id,true)
  if(action==='back')await load()
  if(action==='csv')csv()
  if(action==='payment-refresh')await refreshPayments()
@@ -297,6 +310,19 @@ document.addEventListener('submit',e=>{
  }
  if(rows.some(r=>!r.individual&&!r.mixed))throw Error('Vælg deltagelse for hver skytte.')
  if(!rows.length&&!previous.length)throw Error('Tilføj mindst én skytte.')
+ if(form.id!=='entries')return
+ if(guestMode){
+  const values=Object.fromEntries(new FormData(form))
+  const email=String(values.email).trim()
+  rows=await request('/rest/v1/rpc/pistol_register',{eid:event.id,payload:{event:settings,email,website:values.website||'',rows}},true)
+  loginEmail=email
+  guestMode=false
+  $('#entry-section').remove()
+  const t=totals(rows,event)
+  $('#receipt').innerHTML=`<section class="receipt-success"><h2>Tilmeldingen er modtaget</h2><p>En kvittering sendes til <strong>${esc(email)}</strong>.</p><p><strong>I alt ${t.fee} kr.</strong> · ${esc(event.payment)}</p>${table(['Navn','Forening','Klasse','Individuel','Mixed team'],rows.map(r=>[r.person,r.club,category(r.category),r.individual?'Ja':'Nej',mate(r)]))}${btn('auth-change','Ændr tilmelding',event.id,'text-action')}</section>`
+  $('#receipt').scrollIntoView()
+  return
+ }
  previous=await rpc('save',{event:settings,previous,rows})||[]
  rows=structuredClone(previous)
  draw()
@@ -308,11 +334,12 @@ document.addEventListener('submit',e=>{
 })
 run(async()=>{
  const code=new URLSearchParams(location.search).get('code')
+ let selected=null
  if(code){
  history.replaceState(null,'',location.pathname)
  const code_verifier=localStorage.getItem('pistol.verifier')
  session(await request('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier}))
  localStorage.removeItem('pistol.verifier')
  }
- await load()
+ await load(selected)
 })
