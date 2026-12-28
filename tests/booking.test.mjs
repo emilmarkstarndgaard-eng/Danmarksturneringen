@@ -89,3 +89,24 @@ test('Manager preview with no programme only requests the saved programme',async
  await listeners.toggle()
  assert.equal(calls,1);assert.match(holder.textContent,/Gem først mindst én disciplin/)
 })
+
+test('Mixed team uses one team category and charges once with no individual class or fee',async()=>{
+ const {setTeamCategory}=await import('../staevner/booking.mjs')
+ const c=structuredClone(catalog),r=registration()
+ c.disciplines=[{id:'a',label:'10 m luftpistol – Mixed team',team_only:true,team_size:2,team_label:'Mixed team',team_fee:100,individual_fee:0,slot_required:false,classes:[{category:103,fee:null}]}]
+ c.classes=[{id:103,label:'Junior og senior'},{id:101,label:'Junior'},{id:102,label:'Senior'}]
+ r.starts=r.starts.filter(x=>x.discipline==='a').map(x=>({...x,slot:null,individual:false,category:103}))
+ assert.equal(validateBooking(c,r).total,100);assert.equal(bookingSummary(c,r).individualCount,0)
+ let html=bookingMarkup(c,r)
+ assert.doesNotMatch(html,/data-key="category"/)
+ assert.match(html,/Holdklasse: Junior og senior/)
+ r.starts[0].individual=true;assert.throws(()=>validateBooking(c,r),/kun en holdkonkurrence/);r.starts[0].individual=false
+ c.disciplines[0].classes=[{category:101,fee:null},{category:102,fee:null}]
+ setTeamCategory(c,r,r.teams[0],101)
+ assert.ok(r.starts.every(x=>x.category===101))
+ assert.equal(validateBooking(c,r).total,100)
+ html=bookingMarkup(c,r)
+ assert.match(html,/data-scope="team-category"/);assert.match(html,/Junior/);assert.match(html,/Senior/)
+ r.starts[1].category=102
+ assert.throws(()=>validateBooking(c,r),/fælles holdklasse/)
+})

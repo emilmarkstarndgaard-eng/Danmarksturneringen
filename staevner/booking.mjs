@@ -8,6 +8,13 @@ const empty=()=>({shooters:[],starts:[],teams:[]})
 const find=(values,id)=>values.find(v=>v.id===id)
 const discipline=(catalog,id)=>find(catalog.disciplines,id)
 const overlaps=(a,b)=>a&&b&&Date.parse(a.starts_at)<Date.parse(b.ends_at)&&Date.parse(b.starts_at)<Date.parse(a.ends_at)
+const teamClass=(catalog,d,t,registration)=>t.category??(d.classes.length===1?d.classes[0].category:find(registration.starts,t.members[0])?.category??'')
+export function setTeamCategory(catalog,registration,t,category){
+ const d=discipline(catalog,t.discipline)
+ if(!d?.team_only)return
+ t.category=category?Number(category):''
+ for(const id of t.members){const r=find(registration.starts,id);if(r)r.category=t.category}
+}
 const feeFor=(d,r)=>d?.classes.find(c=>c.category===Number(r.category))?.fee??d?.individual_fee
 export function slotAvailability(catalog,registration,start,previous=empty()){
  const slots=catalog.slots.filter(s=>s.disciplines.includes(start.discipline))
@@ -24,7 +31,7 @@ export function bookingSummary(catalog,registration){
  let individualCount=0,teamCount=0,incomplete=0
  for(const r of registration.starts){
   const d=discipline(catalog,r.discipline),s=find(registration.shooters,r.shooter)
-  if(!r.individual||!d||!d.classes.some(c=>c.category===Number(r.category)))continue
+  if(!r.individual||!d||d.team_only||!d.classes.some(c=>c.category===Number(r.category)))continue
   individualCount++;fees.push({id:r.id,label:(s?.person||'Skytte')+' · '+d.label,amount:feeFor(d,r)})
  }
  for(const t of registration.teams){
@@ -59,6 +66,10 @@ export function validateBooking(catalog,registration,{previous=empty(),allowEmpt
  for(const t of registration.teams){
   const d=discipline(catalog,t.discipline)
   if(!d?.team_size||!t.label.trim()||t.label.trim().length>120||t.members.length<1||t.members.length>d.team_size)throw Error('Kontrollér holdnavn og antal medlemmer.')
+  if(d.team_only){
+   const category=Number(teamClass(catalog,d,t,registration))
+   if(!d.classes.some(c=>c.category===category)||t.members.some(id=>Number(find(registration.starts,id)?.category)!==category))throw Error('Vælg én fælles holdklasse for Mixed team.')
+  }
   for(const id of t.members){
    if(members.has(id)||!registration.starts.some(r=>r.id===id&&r.discipline===t.discipline))throw Error('En start må kun være på ét hold i sin disciplin.')
    members.add(id)
@@ -72,6 +83,7 @@ export function validateBooking(catalog,registration,{previous=empty(),allowEmpt
   starts.add(key)
   if(d.slot_required&&!r.slot)throw Error('Vælg en skydetid for '+s.person+' · '+d.label+'.')
   if(r.slot&&!slotAvailability(catalog,registration,r,previous).some(t=>t.id===r.slot&&t.available))throw Error('Vælg en ledig skydetid uden overlap for '+s.person+' · '+d.label+'.')
+  if(d.team_only&&r.individual)throw Error('Mixed team er kun en holdkonkurrence.')
   if(!r.individual&&!members.has(r.id))throw Error('Vælg individuel start eller et hold for '+s.person+' · '+d.label+'.')
  }
  return bookingSummary(catalog,registration)
@@ -89,11 +101,11 @@ const field=(scope,id,key,label,value,extra='')=>`<label>${esc(label)}<input dat
 function startCard(catalog,registration,r,previous){
  const d=discipline(catalog,r.discipline),available=slotAvailability(catalog,registration,r,previous)
  return `<div class="booking-start"><h4>${esc(d.label)}</h4><div class="grid">
- <label>Klasse<select data-scope="start" data-ref="${esc(r.id)}" data-key="category" required>
- ${option('','Vælg klasse',!r.category)}${d.classes.map(c=>option(c.category,(find(catalog.classes,c.category)?.label||c.category)+' · '+money(c.fee??d.individual_fee),Number(r.category)===c.category)).join('')}</select></label>
+ ${d.team_only?'<p class="booking-muted">Holdklasse vælges under Holdtilmelding.</p>':`<label>Klasse<select data-scope="start" data-ref="${esc(r.id)}" data-key="category" required>
+ ${option('','Vælg klasse',!r.category)}${d.classes.map(c=>option(c.category,(find(catalog.classes,c.category)?.label||c.category)+' · '+money(c.fee??d.individual_fee),Number(r.category)===c.category)).join('')}</select></label>`}
  ${available.length||d.slot_required?`<label>Skydetid<select data-scope="start" data-ref="${esc(r.id)}" data-key="slot" ${d.slot_required?'required':''}>
  ${option('',d.slot_required?'Vælg skydetid':'Ingen skydetid',!r.slot)}${available.map(s=>option(s.id,slotLabel(s)+' · '+(s.conflict?'Overlapper':s.remaining?s.remaining+' ledige':'Fuldt booket'),r.slot===s.id,!s.available&&r.slot!==s.id)).join('')}</select></label>`:''}</div>
- ${d.team_size?`<label class="booking-check"><input type="checkbox" data-scope="start" data-ref="${esc(r.id)}" data-key="individual" ${r.individual?'checked':''}> Individuel start${r.category?' · '+money(feeFor(d,r)):''}</label><small>Hold tilføjes i afsnittet nedenfor.</small>`:''}</div>`
+ ${d.team_size&&!d.team_only?`<label class="booking-check"><input type="checkbox" data-scope="start" data-ref="${esc(r.id)}" data-key="individual" ${r.individual?'checked':''}> Individuel start${r.category?' · '+money(feeFor(d,r)):''}</label><small>Hold tilføjes i afsnittet nedenfor.</small>`:''}</div>`
 }
 function shooterCard(catalog,registration,s,i,previous){
  return `<article class="booking-shooter"><div class="booking-card-heading"><h3>Skytte ${i+1}</h3>${btn('remove-shooter','Slet skytte',s.id,'danger booking-quiet')}</div>
@@ -107,6 +119,8 @@ function teamCard(catalog,registration,t,i){
  const candidates=registration.starts.filter(r=>r.discipline===t.discipline)
  return `<article class="booking-team"><div class="booking-card-heading"><h3>${esc(d.team_label)} · ${esc(d.label)}</h3>${btn('remove-team','Slet hold',t.id,'danger booking-quiet')}</div>
  ${field('team',t.id,'label','Holdnavn',t.label,'required maxlength="120"')}
+ ${d.team_only?(d.classes.length===1?`<p class="booking-muted">Holdklasse: ${esc(find(catalog.classes,d.classes[0].category)?.label)}</p>`:`<label>Holdklasse<select data-scope="team-category" data-ref="${esc(t.id)}" data-key="category" required>
+ ${option('','Vælg holdklasse',!teamClass(catalog,d,t,registration))}${d.classes.map(c=>option(c.category,find(catalog.classes,c.category)?.label||c.category,Number(teamClass(catalog,d,t,registration))===c.category)).join('')}</select></label>`):''}
  <div class="booking-team-members" role="group" aria-label="Medlemmer af hold ${i+1}">${candidates.map(r=>{
  const s=find(registration.shooters,r.shooter),selected=t.members.includes(r.id),taken=registration.teams.some(other=>other.id!==t.id&&other.members.includes(r.id))
  return `<label class="booking-check"><input type="checkbox" data-scope="member" data-ref="${esc(t.id)}" data-key="${esc(r.id)}" ${selected?'checked':''} ${!selected&&(taken||t.members.length>=d.team_size)?'disabled':''}> ${esc(s?.person||'Skytte '+(registration.shooters.indexOf(s)+1))}${s?.club?' · '+esc(s.club):''}${taken?' (på andet hold)':''}</label>`
@@ -166,17 +180,24 @@ export function mountBooking(container,{catalog,clubs=[],initial=empty(),email='
   if(busy)return
   const t=e.target,{scope,ref,key}=t.dataset
   if(scope==='discipline'){
-   if(t.checked)registration.starts.push({id:crypto.randomUUID(),shooter:ref,discipline:key,category:'',slot:null,individual:true})
+   if(t.checked){
+    const d=discipline(catalog,key)
+    registration.starts.push({id:crypto.randomUUID(),shooter:ref,discipline:key,category:d.team_only&&d.classes.length===1?d.classes[0].category:'',slot:null,individual:!d.team_only})
+   }
    else{const r=registration.starts.find(r=>r.shooter===ref&&r.discipline===key);if(r)removeStart(registration,r.id)}
   }else if(scope==='start'){
    const r=find(registration.starts,ref);if(!r)return
    if(key==='category')r.category=t.value?Number(t.value):''
    if(key==='slot')r.slot=t.value||null
    if(key==='individual')r.individual=t.checked
+  }else if(scope==='team-category'){
+   const team=find(registration.teams,ref);if(!team)return
+   setTeamCategory(catalog,registration,team,t.value)
   }else if(scope==='member'){
    const team=find(registration.teams,ref);if(!team)return
-   if(t.checked&&!team.members.includes(key))team.members.push(key)
-   else if(!t.checked)team.members=team.members.filter(m=>m!==key)
+   const d=discipline(catalog,team.discipline),category=teamClass(catalog,d,team,registration)
+   if(t.checked&&!team.members.includes(key)){team.members.push(key);if(d.team_only)setTeamCategory(catalog,registration,team,category)}
+   else if(!t.checked){team.members=team.members.filter(m=>m!==key);if(d.team_only){const r=find(registration.starts,key);if(r)r.category=d.classes.length===1?d.classes[0].category:''}}
   }else if(scope==='shooter'||scope==='team'){
    // Update names in hold member lists without replacing the input during typing.
    for(const node of container.querySelectorAll('[data-scope=member]')){
@@ -200,7 +221,7 @@ export function mountBooking(container,{catalog,clubs=[],initial=empty(),email='
   if(action==='add-team'){
    if(registration.teams.length>=100){feedback('Maks. 100 hold pr. tilmelding.');return}
    const d=discipline(catalog,container.querySelector('[data-booking-team-type]').value);if(!d)return
-   const newId=crypto.randomUUID();registration.teams.push({id:newId,discipline:d.id,label:'',members:[]});redraw();restoreFocus('team',newId,'label');return
+   const newId=crypto.randomUUID();registration.teams.push({id:newId,discipline:d.id,label:'',members:[],...(d.team_only?{category:d.classes.length===1?d.classes[0].category:''}:{})});redraw();restoreFocus('team',newId,'label');return
   }
   redraw();container.querySelector('[data-booking-action=add-shooter]')?.focus()
  })
@@ -232,7 +253,7 @@ export function mountBookingPreview(panel,event,classes,clubs,load){
    if(!catalog.program||!catalog.disciplines.length){holder.textContent='Gem først mindst én disciplin i programkladden. Åbn derefter denne forhåndsvisning igen.';return}
    const child=document.createElement('div')
    holder.replaceChildren(child)
-   mountBooking(child,{catalog:{...catalog,classes,event},clubs,preview:true})
+   mountBooking(child,{catalog:{...catalog,classes:catalog.class_catalog??classes,event},clubs,preview:true})
   }catch(err){holder.textContent=err.message}
   finally{busy=false}
  })

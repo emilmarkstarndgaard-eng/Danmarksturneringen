@@ -10,19 +10,55 @@ export function copenhagenTime(value){
  if(candidates.length!==1)throw Error('Vælg en entydig dansk dato og tid (sommertid).')
  return candidates[0].toISOString()
 }
+export const disciplineOptions=[
+ {label:'10 m luftpistol',team_only:false},
+ {label:'10 m luftpistol – Mixed team',team_only:true},
+ {label:'15 m standardpistol',team_only:false},
+ {label:'25 m sportpistol',team_only:false},
+ {label:'25 m grovpistol',team_only:false},
+ {label:'25 m standardpistol',team_only:false},
+ {label:'25 m hurtigpistol',team_only:false},
+ {label:'50 m pistol',team_only:false}
+]
+export function selectDiscipline(d,label){
+ const item=disciplineOptions.find(x=>x.label===label)
+ if(!item)throw Error('Vælg en disciplin fra listen.')
+ const previous=Boolean(d.team_only)
+ d.label=label;d.team_only=item.team_only
+ if(item.team_only){
+  d.individual_fee=0;d.team_enabled=true;d.team_label='Mixed team';d.team_size=2
+  if(!previous)d.classes=[{category:103,fee:''}]
+ }else if(previous){
+  d.team_enabled=false;d.team_label='';d.classes=[]
+ }
+ return d
+}
+export function setMixedClasses(d,mode){
+ d.classes=(mode==='split'?[101,102]:[103]).map(category=>({category,fee:''}))
+}
+const option=(value,label,selected=false)=>`<option value="${esc(value)}" ${selected?'selected':''}>${esc(label)}</option>`
+function disciplineSelect(d){
+ const existing=d.label&&!disciplineOptions.some(x=>x.label===d.label)
+ return `<label>Disciplin<select required data-scope="discipline" data-key="label" data-ref="${esc(d.id)}">${option('','Vælg disciplin',!d.label)}${existing?option(d.label,d.label+' (tidligere valg)',true):''}${disciplineOptions.map(x=>option(x.label,x.label,x.label===d.label)).join('')}</select></label>`
+}
+function mixedClasses(d){
+ return `<div class="grid">${input('discipline',d.id,'team_fee','Kr. pr. Mixed team',d.team_fee,'number','required min="0" max="100000"')}
+ <label>Konkurrenceklasse<select data-scope="mixed-classes" data-ref="${esc(d.id)}" data-key="mode">${option('combined','Junior og senior – én fælles konkurrence',d.classes.some(c=>c.category===103))}${option('split','Junior og senior – separate konkurrencer',d.classes.some(c=>c.category===101))}</select></label></div>
+ <p class="booking-muted">Hold med 2 skytter. Der betales kun ét holdgebyr; ingen individuel startpris.</p>`
+}
 const number=v=>v===''||v===null||v===undefined?null:Number(v)
 export function programPayload(state){
  return {revision:state.revision??null,end_day:state.end_day,opens_at:copenhagenTime(state.opens_at),
- disciplines:state.disciplines.map(d=>({id:d.id,label:d.label.trim(),individual_fee:number(d.individual_fee),slot_required:d.slot_required,
- team_label:d.team_enabled?d.team_label.trim():null,team_size:d.team_enabled?number(d.team_size):null,team_fee:d.team_enabled?number(d.team_fee):null,
- classes:d.classes.map(c=>({category:Number(c.category),fee:number(c.fee)}))})),
+ disciplines:state.disciplines.map(d=>({id:d.id,label:d.label.trim(),individual_fee:d.team_only?0:number(d.individual_fee),slot_required:d.slot_required,team_only:Boolean(d.team_only),
+ team_label:d.team_only?'Mixed team':d.team_enabled?d.team_label.trim():null,team_size:d.team_only?2:d.team_enabled?number(d.team_size):null,team_fee:d.team_only||d.team_enabled?number(d.team_fee):null,
+ classes:d.classes.map(c=>({category:Number(c.category),fee:d.team_only?null:number(c.fee)}))})),
  slots:state.slots.map(s=>({id:s.id,label:s.label.trim(),starts_at:copenhagenTime(s.starts_at),ends_at:copenhagenTime(s.ends_at),
  capacity:number(s.capacity),disciplines:[...s.disciplines]}))}
 }
 export function programState(snapshot,event){
  return {revision:snapshot.program?.revision??null,end_day:snapshot.program?.end_day??event.day,
  opens_at:localTime(snapshot.program?.opens_at),locked:snapshot.has_bookings,
- disciplines:snapshot.disciplines.map(d=>({...d,team_enabled:d.team_size!==null,team_label:d.team_label??'',team_size:d.team_size??2,team_fee:d.team_fee??event.team_fee,classes:d.classes.map(c=>({...c,fee:c.fee??''}))})),
+ disciplines:snapshot.disciplines.map(d=>({...d,team_only:Boolean(d.team_only),team_enabled:d.team_size!==null,team_label:d.team_label??'',team_size:d.team_size??2,team_fee:d.team_fee??event.team_fee,classes:d.classes.map(c=>({...c,fee:c.fee??''}))})),
  slots:snapshot.slots.map(s=>({...s,starts_at:localTime(s.starts_at),ends_at:localTime(s.ends_at)}))}
 }
 const input=(scope,id,key,label,value,type='text',extra='')=>`<label>${label}<input data-scope="${scope}" data-key="${key}" data-ref="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`
@@ -42,13 +78,13 @@ export function mountProgram(panel,event,classes,api){
   ${input('program','','opens_at','Tilmeldingen åbner (dansk tid)',state.opens_at,'datetime-local')}</div>
   <h3>Discipliner og gebyrer</h3>
   ${state.disciplines.map((d,i)=>`<article class="program-card"><div class="row"><strong>${esc(d.label||'Disciplin '+(i+1))}</strong>${button('remove-discipline','Fjern disciplin',d.id,'danger')}</div>
-  <div class="grid">${input('discipline',d.id,'label','Disciplin',d.label,'text','required maxlength="100"')}${input('discipline',d.id,'individual_fee','Standardpris pr. individuel start',d.individual_fee,'number','required min="0" max="100000"')}</div>
-  <div class="row">${check('discipline',d.id,'slot_required','Skydetid skal vælges',d.slot_required)}${check('discipline',d.id,'team_enabled','Tillad hold',d.team_enabled)}</div>
-  ${d.team_enabled?`<div class="grid">${input('discipline',d.id,'team_label','Holdtype',d.team_label,'text','required maxlength="100"')}${input('discipline',d.id,'team_size','Antal skytter',d.team_size,'number','required min="2" max="20"')}${input('discipline',d.id,'team_fee','Kr. pr. hold',d.team_fee,'number','required min="0" max="100000"')}</div>`:''}
-  <details data-class-details="${d.id}"><summary>Klasser og individuelle særpriser (${d.classes.length} valgt)</summary>
+  <div class="grid">${disciplineSelect(d)}${d.team_only?'':input('discipline',d.id,'individual_fee','Standardpris pr. individuel start',d.individual_fee,'number','required min="0" max="100000"')}</div>
+  <div class="row">${check('discipline',d.id,'slot_required','Skydetid skal vælges',d.slot_required)}${d.team_only?'':check('discipline',d.id,'team_enabled','Tillad hold',d.team_enabled)}</div>
+  ${d.team_only?mixedClasses(d):d.team_enabled?`<div class="grid">${input('discipline',d.id,'team_label','Holdtype',d.team_label,'text','required maxlength="100"')}${input('discipline',d.id,'team_size','Antal skytter',d.team_size,'number','required min="2" max="20"')}${input('discipline',d.id,'team_fee','Kr. pr. hold',d.team_fee,'number','required min="0" max="100000"')}</div>`:''}
+  ${d.team_only?'':`<details data-class-details="${d.id}"><summary>Klasser og individuelle særpriser (${d.classes.length} valgt)</summary>
   <div class="row">${button('all-classes','Vælg alle',d.id)}${button('no-classes','Fjern alle',d.id)}</div>
   <div class="program-class-grid">${classes.map(c=>{const selected=d.classes.find(x=>x.category===c.id);return `<div class="program-class-row">${check('class',d.id,String(c.id),c.label,!!selected)}${selected?input('class-fee',d.id,String(c.id),'Særpris (kr.)',selected.fee,'number','min="0" max="100000" placeholder="Standardpris"'):''}</div>`}).join('')}</div>
-  <p><small>Blank særpris bruger disciplinens standardpris.</small></p></details></article>`).join('')}
+  <p><small>Blank særpris bruger disciplinens standardpris.</small></p></details>`}</article>`).join('')}
   <div class="row">${button('add-discipline','+ Tilføj disciplin')}</div>
   <h3>Skydetider og kapacitet</h3><p>Et skydehold kan være tilgængeligt for én eller flere discipliner. Alle deler de samme pladser.</p>
   ${state.slots.map((s,i)=>`<article class="program-card"><div class="row"><strong>${esc(s.label||'Skydehold '+(i+1))}</strong>${button('remove-slot','Fjern skydetid',s.id,'danger')}</div>
@@ -71,11 +107,20 @@ export function mountProgram(panel,event,classes,api){
  }
  panel.addEventListener('toggle',()=>{if(panel.open)load()})
  content.addEventListener('input',e=>{
-  if(busy||!state||state.locked||!(e.target instanceof HTMLInputElement))return
+  if(busy||!state||state.locked||!(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return
   const t=e.target,{scope,key,ref}=t.dataset
   const d=state.disciplines.find(x=>x.id===ref),s=state.slots.find(x=>x.id===ref)
   if(scope==='program')state[key]=t.value
-  if(scope==='discipline'&&d){d[key]=t.type==='checkbox'?t.checked:t.value;if(key==='team_enabled')redraw()}
+  if(scope==='discipline'&&d){
+   if(key==='label'){
+    const wasTeam=Boolean(d.team_only)
+    if(!t.value){d.label='';redraw();return}
+    selectDiscipline(d,t.value)
+    if(wasTeam&&!d.team_only)d.individual_fee=event.individual_fee
+    redraw()
+   }else{d[key]=t.type==='checkbox'?t.checked:t.value;if(key==='team_enabled')redraw()}
+  }
+  if(scope==='mixed-classes'&&d){setMixedClasses(d,t.value);redraw()}
   if(scope==='class'&&d){const category=Number(key);if(t.checked)d.classes.push({category,fee:''});else d.classes=d.classes.filter(c=>c.category!==category);redraw()}
   if(scope==='class-fee'&&d){const c=d.classes.find(c=>c.category===Number(key));if(c)c.fee=t.value}
   if(scope==='slot'&&s)s[key]=t.value
@@ -93,7 +138,7 @@ export function mountProgram(panel,event,classes,api){
   if(action==='add-slot')state.slots.push({id:crypto.randomUUID(),label:'',starts_at:event.day+'T09:00',ends_at:event.day+'T11:00',capacity:event.active??10,disciplines:state.disciplines.length===1?[state.disciplines[0].id]:[]})
   if(action==='remove-slot'&&confirm('Fjern skydetiden?'))state.slots=state.slots.filter(s=>s.id!==ref)
   if(action==='save'){
-   for(const input of content.querySelectorAll('input'))if(!input.checkValidity()){input.reportValidity();return}
+   for(const input of content.querySelectorAll('input,select'))if(!input.checkValidity()){input.reportValidity();return}
    busy=true;content.inert=true
    try{state=programState(await api('save',programPayload(state)),event);render();setFeedback('Programkladden er gemt. Det offentlige tilmeldingsflow er uændret.')}
    catch(err){setFeedback(err.message,true)}
