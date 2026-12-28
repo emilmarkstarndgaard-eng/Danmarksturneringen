@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       - name: Test event logic
         if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
-        run: node --test tests/events.test.mjs
+        run: node --test tests/*.test.mjs
       - name: Test private mail worker
         if: inputs.mode == 'mail-worker'
         run: python3 -m unittest discover -s tests -p receipt_worker_test.py
@@ -62,7 +62,7 @@ jobs:
           root_files = {"index.html", "config.js", "pdf-fonts.json", "404.html", "favicon.ico", "robots.txt"}
           dirs = {"admin", "forening", "live", "portal", "rangliste", "staevner"}
           extensions = {".html", ".js", ".mjs", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".otf"}
-          required = {"index.html", "config.js", "pdf-fonts.json", "admin/index.html", "forening/index.html", "forening/auth.js", "forening/opret-konto/index.html", "live/index.html", "portal/index.html", "portal/nav.js", "portal/style.css", "portal/logo.webp", "rangliste/index.html", "staevner/index.html", "staevner/app.mjs", "staevner/model.mjs"}
+          required = {"index.html", "config.js", "pdf-fonts.json", "admin/index.html", "forening/index.html", "forening/auth.js", "forening/opret-konto/index.html", "live/index.html", "portal/index.html", "portal/nav.js", "portal/style.css", "portal/logo.webp", "rangliste/index.html", "staevner/index.html", "staevner/app.mjs", "staevner/model.mjs", "staevner/auth.css"}
           files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
           included = set()
           for filename in files:
