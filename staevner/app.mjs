@@ -5,12 +5,18 @@ const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const date=d=>d.split('-').reverse().join('.')
 const tokenKey='pistol.event.token'
 let data,event,settings,rows=[],previous=[],paymentRows=[],busy=false
+let loginMode='link',loginEmail=''
 const token=()=>sessionStorage.getItem(tokenKey)
 async function request(path,body,auth=false){
  const res=await fetch(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(auth&&token()?{Authorization:'Bearer '+token()}:{})},body:JSON.stringify(body)})
  const value=await res.json()
  if(!res.ok){
-  if(auth&&res.status===401){sessionStorage.removeItem(tokenKey);throw Error('Login udløbet. Genindlæs og log ind igen.')}
+  if(auth&&token()&&res.status===401){sessionStorage.removeItem(tokenKey);throw Error('Din session er udløbet. Log ind igen.')}
+  if(path.startsWith('/auth/')){
+   const code=value.error_code||value.code
+   if(res.status===429||code==='over_email_send_rate_limit')throw Error('Vent lidt, før du beder om et nyt link.')
+   if(path.includes('grant_type=password')&&(res.status===400||res.status===401))throw Error('E-mail eller adgangskode er forkert. Prøv igen, eller brug engangslink.')
+  }
   throw Error(value.code==='P0001'?value.message:'Anmodningen mislykkedes. Kontrollér login og felter, og prøv igen.')
  }
  return value
@@ -29,19 +35,56 @@ function session(result){
  if(!result.access_token)throw Error('Linket er udløbet. Bed om et nyt.')
  sessionStorage.setItem(tokenKey,result.access_token)
 }
+function loginView(sent=false){
+ const password=loginMode==='password'
+ const intro=`<div class="auth-intro">
+ <span class="auth-intro-label">Pistolkomitéen</span>
+ <h1>Stævneportalen</h1>
+ <p>Tilmeld individuelt og mixed teams, og få overblik over dine tilmeldinger.</p>
+ <div class="auth-intro-note"><strong>Første gang her?</strong><span>Du behøver ikke oprette en konto på forhånd. Brug din e-mail til at få et engangslink.</span></div>
+ </div>`
+ const content=sent?`<div class="auth-sent" role="status">
+ <span class="auth-mail-icon" aria-hidden="true">✉</span>
+ <h2>Se din indbakke</h2><p>Hvis e-mailen kan modtage et loginlink, sender vi det til <strong>${esc(loginEmail)}</strong>.</p>
+ <p>Åbn linket i den samme browser for at fortsætte. Kontrollér også spam, hvis mailen ikke kommer.</p>
+ <button type="button" class="auth-text-button" data-action="login-edit">Tilbage til login</button>
+ </div>`:`<h2>Log ind</h2><p class="auth-subtitle">Brug din kontaktmail for at tilmelde skytter eller se dine tilmeldinger.</p>
+ <div class="auth-modes" role="group" aria-label="Loginmetode">
+ <button type="button" data-action="mode-link" aria-pressed="${!password}">Engangslink</button>
+ <button type="button" data-action="mode-password" aria-pressed="${password}">Adgangskode</button>
+ </div>
+ <form id="login" data-mode="${loginMode}">
+ <label for="login-email">E-mailadresse</label><input id="login-email" type="email" name="email" required autocomplete="email" placeholder="din@email.dk" value="${esc(loginEmail)}">
+ ${password?`<label for="login-password">Adgangskode</label><div class="auth-password"><input id="login-password" type="password" name="password" required autocomplete="current-password"><button type="button" class="auth-password-toggle" data-action="show-password" aria-pressed="false" aria-label="Vis adgangskode">Vis</button></div>`:''}
+ <button class="auth-submit" type="submit">${password?'Log ind':'Send loginlink'}</button>
+ <p class="auth-help">${password?'Har du glemt din adgangskode? <button type="button" class="auth-text-button" data-action="mode-link">Brug engangslink i stedet.</button>':'Du får et sikkert link på mail. Ingen adgangskode er nødvendig.'}</p>
+ </form>`
+ $('#account').innerHTML=`<section class="auth-shell" aria-label="Login til stævneportalen">${intro}<div class="auth-form-card">${content}</div></section>`
+}
 async function login(form){
  const {email,password}=Object.fromEntries(new FormData(form))
- if(password){
-  session(await request('/auth/v1/token?grant_type=password',{email,password}))
-  return load()
+ const mode=form.dataset.mode
+ loginEmail=String(email).trim()
+ const submit=form.querySelector('button[type=submit]')
+ const label=submit.textContent
+ submit.textContent=mode==='password'?'Logger ind …':'Sender loginlink …'
+ form.setAttribute('aria-busy','true')
+ try{
+  if(mode==='password'){
+   session(await request('/auth/v1/token?grant_type=password',{email:loginEmail,password}))
+   return await load()
+  }
+  const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+  const verifier=encode(crypto.getRandomValues(new Uint8Array(48)))
+  const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))
+  localStorage.setItem('pistol.verifier',verifier)
+  const redirect=encodeURIComponent(location.origin+'/staevner/')
+  await request('/auth/v1/otp?redirect_to='+redirect,{email:loginEmail,create_user:true,code_challenge:challenge,code_challenge_method:'s256'})
+  loginView(true)
+ }finally{
+  submit.textContent=label
+  form.removeAttribute('aria-busy')
  }
- const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
- const verifier=encode(crypto.getRandomValues(new Uint8Array(48)))
- const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))
- localStorage.setItem('pistol.verifier',verifier)
- const redirect=encodeURIComponent(location.origin+'/staevner/')
- await request('/auth/v1/otp?redirect_to='+redirect,{email,create_user:true,code_challenge:challenge,code_challenge_method:'s256'})
- form.innerHTML='<p class="notice">Åbn engangslinket fra din mail i samme browser for at fortsætte. Kontrollér også spam.</p>'
 }
 const status=e=>!e.published?'Kladde · skjult':e.accepting?'Åben for tilmelding':'Tilmelding lukket'
 const btn=(action,label,id='',cls='')=>`<button type="button" class="${cls}" data-action="${action}" data-id="${id}">${label}</button>`
@@ -50,13 +93,18 @@ const mate=r=>rows.find(x=>x.id===r.partner)?.person||(r.partner?'Makker på and
 const info=e=>`<h2>${esc(e.title)}</h2><p>${date(e.day)} · ${esc(e.venue)}</p><p><strong>${status(e)}</strong> · Frist ${date(e.deadline)} kl. 23.59 dansk tid</p>
 <p>${esc(e.discipline)} · Individuelt ${e.individual_fee} kr. pr. skytte · Mixed team ${e.team_fee} kr. pr. hold</p><p>${esc(e.payment)}</p>`
 async function load(id){
- data=await rpc('list')
- $('#account').innerHTML=data.mail?`<div class="row">${esc(data.mail)} ${btn('logout','Log ud')}</div>`:
- `<section><h2>Tilmeld skytter eller se egne tilmeldinger</h2><form id="login"><label>Kontaktmail<input type="email" name="email" required autocomplete="email"></label>
- <div class="row"><button type="submit">Send engangslink</button></div>
- <details><summary>Log ind med eksisterende konto</summary><label>Adgangskode<input type="password" name="password" autocomplete="current-password"></label><button type="submit">Log ind</button></details></form></section>`
+ const hadToken=Boolean(token())
+ try{data=await rpc('list')}
+ catch(err){
+  if(!hadToken||token())throw err
+  data=await rpc('list')
+  $('#error').textContent='Din session er udløbet. Log ind igen.'
+ }
+ document.body.classList.toggle('auth-view',!data.mail)
+ if(data.mail)$('#account').innerHTML=`<div class="row"> ${esc(data.mail)} ${btn('logout','Log ud')}</div>`
+ else loginView()
  if(id&&data.events.some(e=>e.id===id))return openEvent(id)
- $('#content').innerHTML=data.events.map(e=>`<section>${info(e)}${btn('open',e.manager?'Administrér stævne':'Se stævne og tilmelding',e.id,'primary')}</section>`).join('')||'<section>Der er ingen offentliggjorte stævner i øjeblikket.</section>'
+ $('#content').innerHTML=data.events.map(e=>`<section>${info(e)}${btn('open',e.manager?'Administrér stævne':'Se stævne og tilmelding',e.id,'primary')}</section>`).join('')||'<div class="events-empty">Der er ingen åbne, offentliggjorte stævner at vise lige nu.</div>'
 }
 function table(headers,lines){
  return `<div class="scroll"><table><thead><tr>${headers.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${lines.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
@@ -191,6 +239,23 @@ document.addEventListener('click',({target:t})=>{
  if(!(t instanceof HTMLButtonElement))return
  const {action,id}=t.dataset
  if(!action)return
+ if(action==='mode-link'||action==='mode-password'||action==='login-edit'){
+  loginEmail=$('#login-email')?.value??loginEmail
+  loginMode=action==='mode-password'?'password':'link'
+  $('#error').textContent=''
+  loginView()
+  $('#login-email').focus()
+  return
+ }
+ if(action==='show-password'){
+  const input=$('#login-password')
+  const show=input.type==='password'
+  input.type=show?'text':'password'
+  t.textContent=show?'Skjul':'Vis'
+  t.setAttribute('aria-pressed',String(show))
+  t.setAttribute('aria-label',show?'Skjul adgangskode':'Vis adgangskode')
+  return
+ }
  run(async()=>{
  if(action==='logout'){sessionStorage.removeItem(tokenKey);location.replace(location.pathname)}
  if(action==='open')await openEvent(id)
