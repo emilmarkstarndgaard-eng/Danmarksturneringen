@@ -108,9 +108,17 @@ function field(key,label,value,type='text',extra=''){
 }
 const check=(key,label,value)=>`<label><input type="checkbox" name="${key}" ${value?'checked':''}> ${label}</label>`
 function setup(e){
- return `<details><summary>Stævneopsætning</summary><form id="settings"><div class="grid">${[
- ['title','Navn'],['venue','Sted'],['day','Dato','date'],['deadline','Frist','date'],['individual_fee','Kr. pr. skytte','number'],['team_fee','Kr. pr. hold','number'],['lanes','Fysiske baner','number'],['active','Aktive baner','number']
- ].map(([k,l,t])=>field(k,l,e[k],t,t==='number'?'min="0"':'')).join('')}</div>
+ return `<details class="event-setup"><summary>Stævneopsætning</summary><form id="settings">
+ <div class="setup-group"><h3>Stævneoplysninger</h3><div class="grid">${[
+ ['title','Stævnenavn'],['venue','Sted'],['day','Dato','date'],['deadline','Tilmeldingsfrist','date']
+ ].map(([k,l,t])=>field(k,l,e[k],t)).join('')}</div>
+ <label for="event-description">Uddybende information til deltagerne</label><textarea id="event-description" name="description" rows="5" maxlength="6000" placeholder="Skriv f.eks. program, praktiske forhold, regler eller kontaktoplysninger.">${esc(e.description||'')}</textarea></div>
+ <div class="setup-group"><h3>Gebyrer · ${esc(e.discipline)}</h3><div class="grid">${[
+ ['individual_fee','Kr. pr. individuel start'],['team_fee','Kr. pr. hold']
+ ].map(([k,l])=>field(k,l,e[k],'number','min="0" max="100000"')).join('')}</div></div>
+ <div class="setup-group"><h3>Baneanlæg (kun arrangør)</h3><div class="grid">${[
+ ['lanes','Fysiske baner'],['active','Aktive baner']
+ ].map(([k,l])=>field(k,l,e[k],'number','min="1"')).join('')}</div></div>
  <div class="row">${check('published','Offentliggør stævne',e.published)}${check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
 async function openEvent(id,register=false){
@@ -123,8 +131,6 @@ async function openEvent(id,register=false){
  settings=rest
  previous=data.mail?await rpc('read'):[]
  rows=structuredClone(previous)
- const details=`<details class="event-classes"><summary>Klasser og skydetider</summary><p>Du vælger selv klasse. Seniorer kan også vælge Herre eller Dame.</p>
- ${table(['Klasse','Skud','Minutter','Fatning og stilling'],data.classes.map(c=>[c.label,c.shots,c.minutes,c.stance]))}</details>`
  $('#content').innerHTML=`<div class="event-back">${btn('back','← Alle stævner','','text-action')}</div>
  <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted">${esc(event.discipline)}</p></div>${statusBadge(event)}</div>
  ${eventMeta(event)}${prices(event)}
@@ -132,7 +138,8 @@ async function openEvent(id,register=false){
  ${!showEntries&&accepting?btn('register','Tilmeld skytter',event.id,'primary'):''}
  ${!data.mail?btn('auth-change','Ændr tilmelding',event.id,'text-action'):''}
  </div></section>
- <div class="event-facts"><section><h2>Betaling</h2><p>${esc(event.payment)}</p></section><section><h2>Mixed team</h2><p>${event.mixed_shots} skud pr. skytte. Hold kan kombineres på tværs af foreninger og aldersklasser.</p></section><section><h2>Baneanlæg</h2><p>${esc(event.marking)} · ${event.active} aktive baner · ${event.lanes-event.active} reservebaner</p></section></div>
+ <div class="event-facts"><section><h2>Betaling</h2><p>${esc(event.payment)}</p></section><section><h2>Mixed team</h2><p>${event.mixed_shots} skud pr. skytte. Hold kan kombineres på tværs af foreninger og aldersklasser.</p></section><section><h2>Baneanlæg</h2><p>${esc(event.marking)}${manager?` · ${event.active} aktive baner · ${event.lanes-event.active} reservebaner`:''}</p></section></div>
+ ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
  ${manager?setup(event)+'<section id="overview"></section><details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  <div id="receipt" role="status"></div>
  ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?'Tilmeldinger':guestMode?'Ny tilmelding':'Mine skytter'}</h2>
@@ -145,7 +152,7 @@ async function openEvent(id,register=false){
  ${guestMode?`<label class="registration-contact">Kontaktmail<input id="registration-email" name="email" type="email" required autocomplete="email" maxlength="254" value="${esc(loginEmail)}"></label><label class="registration-trap" aria-hidden="true">Hjemmeside<input name="website" tabindex="-1" autocomplete="off"></label>`:''}
  <div id="people"></div><div class="row">${btn('add','+ Tilføj skytte')}</div>
  <div id="total" class="total"></div><div class="row"><button type="submit">${guestMode?'Bekræft tilmelding':'Gem tilmelding'}</button></div></fieldset></form></section>`:''}
- ${details}`
+`
  if(showEntries){
   if(!manager&&accepting&&!rows.length)add()
   else draw()
@@ -181,7 +188,7 @@ function draw(){
  ${field('person','Fulde navn',r.person,'text','maxlength="100" minlength="2"')}${field('club','Forening',r.club,'text','list="clubs" maxlength="120" placeholder="Vælg eller skriv selv"')}
  <label>Klasse<select required name="category"><option value="">Vælg klasse</option>${data.classes.map(c=>`<option value="${c.id}" ${c.id===+r.category?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label>
  ${event.manager?field('contact','Kontaktmail',r.contact,'email'):''}</div>
- <div class="row">${check('individual','Individuel',r.individual)}${check('mixed','Mixed team',r.mixed)}${btn('remove','Afmeld',r.id,'danger')}</div>
+ <div class="row">${check('individual','Individuel',r.individual)}${check('mixed','Mixed team',r.mixed)}${btn('remove','Slet skytte',r.id,'danger')}</div>
  ${r.mixed?`<label>Makker<select name="partner"><option value="">Søger makker</option>
  ${r.partner?'<option selected value="'+r.partner+'">'+esc(mate(r))+'</option>':''}
  ${rows.filter(x=>x.id!==r.id&&x.mixed&&!x.partner).map(x=>`<option value="${x.id}">${esc(x.person)} · ${esc(x.club)}</option>`).join('')}</select></label>`:''}</article>`).join('')
@@ -288,7 +295,7 @@ document.addEventListener('click',({target:t})=>{
   drawPayments()
  }
  if(action==='add'){resetFilter();add();$('#receipt').replaceChildren()}
- if(action==='remove'&&confirm('Fjern skytten? Ændringen træder i kraft, når du gemmer.')){
+ if(action==='remove'&&confirm('Slet skytten? Ændringen træder i kraft, når du gemmer.')){
  pair(rows,id,null);rows=rows.filter(r=>r.id!==id);draw();$('#receipt').replaceChildren()
  }
  })
