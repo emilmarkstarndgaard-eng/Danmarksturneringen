@@ -187,7 +187,7 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
  </form>
 </dialog>
 <div id="pdfArk"></div>
-<script src="config.js"></script><script>
+<script defer src="/portal/nav.js"></script><script src="config.js"></script><script>
 'use strict';
 const $=id=>document.getElementById(id),C=window.DKT_CONFIG,esc=v=>String(v??'–').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),air=x=>x.disciplin===disc,r3=x=>air(x)&&x.runde===rn;
 const disciplines=['10m Luft','15m Standard','15m Fri','15m Grov'],params=new URLSearchParams(location.search);
@@ -1139,3 +1139,4 @@ restoreLogin();
   });
 })();
 </script>
+

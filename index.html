@@ -1,4 +1,7 @@
 <!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Danmarksturneringen</title><script>(() => {
+  const hosts={'pistolkomiteen.dk':'portal','staevner.pistolkomiteen.dk':'staevner','rang.pistolkomiteen.dk':'rangliste'};
+  const page=hosts[location.hostname];
+  if(page){location.replace('/'+page+'/'+location.search+location.hash);return;}
   const params = new URLSearchParams(location.hash.slice(1));
   const clubKey=params.get('f') || new URLSearchParams(location.search).get('f');
   if (clubKey) {
