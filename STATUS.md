@@ -13,3 +13,10 @@
 - Nye værtsnavne kræver hosting med samme statiske filer, DNS og TLS. Servér roden fra index.html og alle mapper med uændrede stier. Kontrollér også .mjs som JavaScript. Aktivér domainsReady i portal/nav.js efter kontrol. Lad dkt beholde sit CNAME.
 - Test med node --test tests/events.test.mjs og tests/events.sql i én transaktion med rollback. Typekontrol med tsc --allowJs --checkJs --noEmit --target es2022 --strict false portal/nav.js staevner/*.mjs. Ingen bundling.
 - Test manuelt med kladde som administrator, derefter mailflow i isoleret testmiljø, mobil, CSV, PDF og foreningslogin. Offentlig åbning afventer godkendelse. Dubletter vurderes på navn og forening. Hold på tværs af kontaktpersoner vises med separat fælles gebyr. Ingen startlister eller resultater i denne fase.
+
+## Hosting hos Simply · 28. december 2026
+
+- Standard Suite er aktivt. DNS-zonen hos Simply er klargjort med de ni kopierede poster; verificér fuld overensstemmelse med DanDomain og DNSSEC før navneserverskift. Eksisterende produktion og Microsoft 365 forbliver uændret.
+- Subdomæner dkt, rang og staevner er oprettet med dokumentrødder public_html/dkt, public_html/rang og public_html/staevner. Alle kræver komplet statisk webstruktur med uændrede URL-stier; hold de fysiske dokumentrødder adskilt ved udrulning.
+- Dedikeret SSH-nøgle er registreret hos Simply, og SIMPLY_SSH_PRIVATE_KEY er oprettet i GitHub ifølge administratoren. .github/workflows/simply-preflight.yml er en manuel, skrivefri forbindelsestest med streng DNSSEC/SSHFP-værtsverificering. YAML og Bash syntaks er kontrolleret lokalt; live-test afventer manuel workflow_dispatch. Ved manglende sikker DNS-verificering skal testen fejle; anvend eventuelt en uafhængigt verificeret known_hosts-nøgle, aldrig deaktiveret værtskontrol.
+- Næste trin: gennemfør preflight, klargør sikker statisk deployment uden hemmeligheder eller databasefiler i webroden, verificér routing, TLS, MIME-typer og login. Behold GitHub Pages og aktive DNS-poster indtil godkendt overgang. Ingen ændring af Supabase, Open Air eller mail i hostingfasen.
