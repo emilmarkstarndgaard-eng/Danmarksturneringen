@@ -69,3 +69,12 @@
 .setup-group label[for="event-description"]{display:block;margin:18px 0 7px}
 .setup-group textarea{width:100%;min-height:110px;resize:vertical;font:inherit;color:inherit;padding:12px;border:1px solid #adbbcf;border-radius:8px;background:#fff}
 .setup-group textarea:focus-visible{outline:3px solid #5685bc;outline-offset:3px}
+#program-panel[open] summary{margin-bottom:14px}
+#program-panel h3{margin:18px 0 10px;font-size:1.04rem}
+.program-card{padding:16px;margin:12px 0;background:#f8fafc}
+.program-card>.row:first-child{justify-content:space-between;margin-top:0}
+.program-card details{padding:12px;margin:12px 0 0;background:#fff}
+.program-class-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:8px 18px}
+.program-class-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #e4e9f1;min-width:0}
+.program-class-row>label:last-child:not(:first-child){max-width:130px;font-size:.78rem}
+.program-class-row input[type=number]{padding:6px;margin-top:3px}
