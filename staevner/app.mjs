@@ -7,7 +7,7 @@ const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replac
 const date=d=>d.split('-').reverse().join('.')
 const tokenKey='pistol.event.token'
 let data,event,settings,rows=[],previous=[],paymentRows=[],busy=false
-let loginMode='link',loginEmail='',loginEvent=null,guestMode=false
+let loginMode='otp',loginEmail='',loginEvent=null,guestMode=false
 const token=()=>sessionStorage.getItem(tokenKey)
 async function request(path,body,auth=false){
  const res=await fetch(url+path,{method:'POST',headers:{apikey:key,'Content-Type':'application/json',...(auth&&token()?{Authorization:'Bearer '+token()}:{})},body:JSON.stringify(body)})
@@ -16,8 +16,9 @@ async function request(path,body,auth=false){
   if(auth&&token()&&res.status===401){sessionStorage.removeItem(tokenKey);throw Error('Din session er udløbet. Log ind igen.')}
   if(path.startsWith('/auth/')){
    const code=value.error_code||value.code
-   if(res.status===429||code==='over_email_send_rate_limit')throw Error('Vent lidt, før du beder om et nyt link.')
-   if(path.includes('grant_type=password')&&(res.status===400||res.status===401))throw Error('E-mail eller adgangskode er forkert. Prøv igen, eller brug engangslink.')
+   if(res.status===429||code==='over_email_send_rate_limit')throw Error('Vent lidt, før du beder om en ny kode.')
+   if(path==='/auth/v1/verify'&&(res.status===400||res.status===401||res.status===403||res.status===422))throw Error('Koden er forkert eller udløbet. Prøv igen, eller bed om en ny kode.')
+   if(path.includes('grant_type=password')&&(res.status===400||res.status===401))throw Error('E-mail eller adgangskode er forkert. Prøv igen, eller brug engangskode.')
   }
   throw Error(value.code==='P0001'?value.message:'Anmodningen mislykkedes. Kontrollér login og felter, og prøv igen.')
  }
@@ -34,7 +35,7 @@ async function run(fn){
  finally{busy=false;document.querySelector('main').inert=false}
 }
 function session(result){
- if(!result.access_token)throw Error('Linket er udløbet. Bed om et nyt.')
+ if(!result.access_token)throw Error('Login kunne ikke gennemføres. Bed om en ny kode.')
  sessionStorage.setItem(tokenKey,result.access_token)
 }
 function accountView(){
@@ -44,38 +45,42 @@ function accountView(){
 function loginView(sent=false){
  const password=loginMode==='password'
  const title=password?'Administratorlogin':'Ændr din tilmelding'
- const content=sent?`<h2>Se din indbakke</h2><p>Hvis e-mailen kan modtage et loginlink, sender vi det til <strong>${esc(loginEmail)}</strong>.</p>
- <p>Åbn linket i den samme browser. Kontrollér også spam.</p><button type="button" class="auth-text-button" data-action="login-edit">Tilbage</button>`:
- `<h2>${title}</h2><p>${password?'Log ind med din administratorkonto.':'Indtast kontaktmailen fra din tilmelding. Du får et engangslink til at ændre den.'}</p>
+ const content=sent?`<h2>Indtast engangskoden</h2><p>Hvis e-mailen kan modtage en kode, sender vi den til <strong>${esc(loginEmail)}</strong>. Indtast koden her uden at klikke på et loginlink.</p>
+ <form id="login" data-mode="verify">
+ <label for="login-code">Sekscifret engangskode</label><input id="login-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code" placeholder="000000">
+ <button class="auth-submit" type="submit">Bekræft kode</button>
+ </form><p class="booking-muted">Kontrollér også spam, hvis du ikke modtager mailen.</p><button type="button" class="auth-text-button" data-action="login-edit">Send ny kode eller skift mailadresse</button>`:
+ `<h2>${title}</h2><p>${password?'Log ind med din administratorkonto.':'Indtast kontaktmailen fra din tilmelding. Du får en engangskode til at ændre den.'}</p>
  <form id="login" data-mode="${loginMode}">
  <label for="login-email">E-mailadresse</label><input id="login-email" type="email" name="email" required autocomplete="email" placeholder="din@email.dk" value="${esc(loginEmail)}">
  ${password?`<label for="login-password">Adgangskode</label><div class="auth-password"><input id="login-password" type="password" name="password" required autocomplete="current-password"><button type="button" class="auth-password-toggle" data-action="show-password" aria-pressed="false" aria-label="Vis adgangskode">Vis</button></div>`:''}
- <button class="auth-submit" type="submit">${password?'Log ind':'Send engangslink'}</button>
+ <button class="auth-submit" type="submit">${password?'Log ind':'Send engangskode'}</button>
  </form>`
  $('#auth-panel').innerHTML=`<section class="auth-compact" aria-label="${title}"><button type="button" class="auth-close" data-action="auth-close" aria-label="Luk login">×</button>${content}</section>`
 }
 async function login(form){
- const {email,password}=Object.fromEntries(new FormData(form))
+ const {email,password,code}=Object.fromEntries(new FormData(form))
  const mode=form.dataset.mode
- loginEmail=String(email).trim()
+ if(mode!=='verify')loginEmail=String(email||'').trim()
  const submit=form.querySelector('button[type=submit]')
  const label=submit.textContent
- submit.textContent=mode==='password'?'Logger ind …':'Sender loginlink …'
+ submit.textContent=mode==='password'||mode==='verify'?'Logger ind …':'Sender engangskode …'
  form.setAttribute('aria-busy','true')
  try{
   if(mode==='password'){
    session(await request('/auth/v1/token?grant_type=password',{email:loginEmail,password}))
    return await load(loginEvent)
   }
-  const encode=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
-  const verifier=encode(crypto.getRandomValues(new Uint8Array(48)))
-  const challenge=encode(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))
-  localStorage.setItem('pistol.verifier',verifier)
-  if(loginEvent)localStorage.setItem('pistol.loginEvent',loginEvent)
-  else localStorage.removeItem('pistol.loginEvent')
-  const redirect=encodeURIComponent(location.origin+'/staevner/')
-  await request('/auth/v1/otp?redirect_to='+redirect,{email:loginEmail,create_user:true,code_challenge:challenge,code_challenge_method:'s256'})
+  if(mode==='verify'){
+   const otp=String(code||'').trim()
+   if(!/^[0-9]{6}$/.test(otp))throw Error('Indtast den sekscifrede kode.')
+   session(await request('/auth/v1/verify',{email:loginEmail,token:otp,type:'email'}))
+   return await load(loginEvent)
+  }
+  // Direct email OTP verification does not depend on a redirect or PKCE verifier.
+  await request('/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+'/staevner/'),{email:loginEmail,create_user:true})
   loginView(true)
+  $('#login-code')?.focus()
  }finally{
   submit.textContent=label
   form.removeAttribute('aria-busy')
@@ -276,7 +281,7 @@ document.addEventListener('click',({target:t})=>{
  if(action==='auth-change'||action==='auth-admin'||action==='login-edit'){
   loginEmail=$('#login-email')?.value??$('#registration-email')?.value??loginEmail
   if(action!=='login-edit'){
-   loginMode=action==='auth-admin'?'password':'link'
+   loginMode=action==='auth-admin'?'password':'otp'
    loginEvent=id||event?.id||null
   }
   $('#error').textContent=''
@@ -372,8 +377,11 @@ run(async()=>{
  if(code){
  history.replaceState(null,'',location.pathname)
  const code_verifier=localStorage.getItem('pistol.verifier')
+ selected=localStorage.getItem('pistol.loginEvent')
+ if(!code_verifier)throw Error('Loginlinket er ikke længere aktivt. Bed om en engangskode.')
  session(await request('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier}))
  localStorage.removeItem('pistol.verifier')
+ localStorage.removeItem('pistol.loginEvent')
  }
  await load(selected)
 })

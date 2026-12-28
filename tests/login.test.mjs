@@ -6,21 +6,22 @@ if(!globalThis.crypto)globalThis.crypto=webcrypto
 test('Guest registration needs no login; edit and administration have separate login flows',async()=>{
  const nodes=new Map(),handlers={}
  const el=()=>({innerHTML:'',textContent:'',value:'',type:'password',focus(){},scrollIntoView(){},setAttribute(){},removeAttribute(){},replaceChildren(){this.innerHTML=''},remove(){}})
- for(const key of ['#account','#content','#error','#auth-panel','#login-email','#login-password','#registration-email','#receipt','#entry-section','#people','#total','#people article:last-child input','main'])nodes.set(key,el())
+ for(const key of ['#account','#content','#error','#auth-panel','#login-email','#login-password','#login-code','#registration-email','#receipt','#entry-section','#people','#total','#people article:last-child input','main'])nodes.set(key,el())
  globalThis.window={DKT_CONFIG:{SUPABASE_KEY:'test-key',SUPABASE_URL:'https://example.invalid'}}
  globalThis.document={querySelector:s=>nodes.get(s),body:{classList:{toggle(){}}},addEventListener:(name,fn)=>handlers[name]=fn}
  globalThis.location={origin:'https://example.invalid',pathname:'/staevner/',search:''}
  const makeStore=()=>{const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}}
  globalThis.sessionStorage=makeStore();globalThis.localStorage=makeStore()
  class Button{constructor(action,id=''){this.dataset={action,id}}setAttribute(){}}
- class Form{constructor(id,mode,fields){this.id=id;this.dataset={mode};this.fields=fields;this.button=el();this.button.textContent='Send loginlink'}querySelector(){return this.button}setAttribute(){}removeAttribute(){}}
+ class Form{constructor(id,mode,fields){this.id=id;this.dataset={mode};this.fields=fields;this.button=el();this.button.textContent='Send engangskode'}querySelector(){return this.button}setAttribute(){}removeAttribute(){}}
  globalThis.HTMLButtonElement=Button;globalThis.HTMLFormElement=Form
  globalThis.FormData=class {constructor(f){this.fields=f.fields}*[Symbol.iterator](){yield* Object.entries(this.fields)}}
  const requests=[]
  const event={id:'event-1',title:'Test stævne',day:'2027-02-07',deadline:'2027-02-05',venue:'Aarhus',discipline:'10 m',individual_fee:100,team_fee:100,published:true,opened:true,accepting:true,manager:false,marking:'SIUS',active:50,lanes:53,mixed_shots:30,payment:'På stævnedagen',description:'<test> Arrangørinfo'}
  globalThis.fetch=async(url,args)=>{
   const body=JSON.parse(args.body);requests.push({url,body})
-  const response=url.includes('/otp')?{}:url.includes('grant_type=password')?{access_token:'test-session'}:
+  if(url.endsWith('/verify')&&body.token==='111111')return {ok:false,status:403,json:async()=>({error_code:'otp_expired'})}
+  const response=url.includes('/otp')?{}:url.endsWith('/verify')||url.includes('grant_type=password')?{access_token:'test-session'}:
   url.includes('pistol_register')?body.payload.rows.map(r=>({...r,person:'Test',club:'Test',category:6,contact:body.payload.email})):
   body.action==='read'?[]:{mail:args.headers.Authorization?'test@example.invalid':null,events:[event],classes:[{id:6,label:'Herre'}],clubs:[]}
   return {ok:true,json:async()=>response}
@@ -50,14 +51,28 @@ test('Guest registration needs no login; edit and administration have separate l
  assert.equal(registration.body.payload.email,'test@example.invalid')
  assert.equal(registration.body.payload.rows.length,1)
  handlers.click({target:new Button('auth-change','event-1')})
- assert.match(nodes.get('#auth-panel').innerHTML,/data-mode="link"/)
+ assert.match(nodes.get('#auth-panel').innerHTML,/data-mode="otp"/)
  assert.doesNotMatch(nodes.get('#auth-panel').innerHTML,/name="password"/)
- handlers.submit({preventDefault(){},target:new Form('login','link',{email:'test@example.invalid'})})
- await waitFor(()=>nodes.get('#auth-panel').innerHTML.includes('Se din indbakke'))
+ handlers.submit({preventDefault(){},target:new Form('login','otp',{email:'test@example.invalid'})})
+ await waitFor(()=>nodes.get('#auth-panel').innerHTML.includes('Indtast engangskoden'))
  const otp=requests.find(r=>r.url.includes('/otp'))
  assert.equal(otp.body.email,'test@example.invalid')
  assert.equal(otp.body.create_user,true)
- assert.equal(otp.body.code_challenge_method,'s256')
+ assert.equal(otp.body.code_challenge_method,undefined)
+ assert.match(nodes.get('#auth-panel').innerHTML,/autocomplete="one-time-code"/)
+ handlers.submit({preventDefault(){},target:new Form('login','verify',{code:'111111'})})
+ await waitFor(()=>nodes.get('#error').textContent.includes('forkert eller udløbet'))
+ assert.equal(sessionStorage.getItem('pistol.event.token'),null)
+ handlers.submit({preventDefault(){},target:new Form('login','verify',{code:'012345'})})
+ await waitFor(()=>nodes.get('#account').innerHTML.includes('Log ud'))
+ const verification=requests.filter(r=>r.url.endsWith('/verify')).at(-1)
+ assert.deepEqual(verification.body,{email:'test@example.invalid',token:'012345',type:'email'})
+ assert.equal(sessionStorage.getItem('pistol.event.token'),'test-session')
+ assert.match(nodes.get('#content').innerHTML,/Mine skytter/)
+ // Reload a signed-out page to exercise the separate administrator login.
+ sessionStorage.removeItem('pistol.event.token')
+ await import('../staevner/app.mjs?admin')
+ await waitFor(()=>nodes.get('#account').innerHTML.includes('Administration'))
  handlers.click({target:new Button('auth-admin')})
  assert.match(nodes.get('#auth-panel').innerHTML,/data-mode="password"/)
  assert.match(nodes.get('#auth-panel').innerHTML,/name="password" required/)
