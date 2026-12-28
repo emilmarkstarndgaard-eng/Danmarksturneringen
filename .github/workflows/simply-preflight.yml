@@ -1,16 +1,91 @@
-name: Simply SSH preflight
+name: Simply deployment
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Validate package, test SSH, or deploy
+        type: choice
+        options:
+          - validate
+          - preflight
+          - deploy
+        default: validate
 permissions:
   contents: read
+concurrency:
+  group: simply-pistolkomiteen
+  cancel-in-progress: false
 jobs:
   preflight:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
-      - name: Verify SSH connection and hosting directories
+      - name: Checkout main
+        if: inputs.mode != 'preflight'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test event logic
+        if: inputs.mode != 'preflight'
+        run: node --test tests/events.test.mjs
+      - name: Prepare and validate public website only
+        if: inputs.mode != 'preflight'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, re, shutil, subprocess
+          from pathlib import Path
+          out = Path(os.environ["RUNNER_TEMP"]) / "simply-site"
+          out.mkdir()
+          root_files = {"index.html", "config.js", "pdf-fonts.json", "404.html", "favicon.ico", "robots.txt"}
+          dirs = {"admin", "forening", "live", "portal", "rangliste", "staevner"}
+          extensions = {".html", ".js", ".mjs", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff", ".woff2", ".ttf", ".otf"}
+          required = {"index.html", "config.js", "pdf-fonts.json", "admin/index.html", "forening/index.html", "forening/auth.js", "forening/opret-konto/index.html", "live/index.html", "portal/index.html", "portal/nav.js", "portal/style.css", "portal/logo.webp", "rangliste/index.html", "staevner/index.html", "staevner/app.mjs", "staevner/model.mjs"}
+          files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          included = set()
+          for filename in files:
+              if not filename:
+                  continue
+              path = Path(filename)
+              if any(part.startswith(".") for part in path.parts):
+                  continue
+              if filename not in root_files and not (len(path.parts) > 1 and path.parts[0] in dirs and path.suffix.lower() in extensions):
+                  continue
+              if not path.is_file() or path.is_symlink() or any(parent.is_symlink() for parent in path.parents):
+                  raise SystemExit(f"Unsafe deployment path: {filename}")
+              if path.suffix in {".js", ".mjs", ".html", ".json", ".css", ".txt"}:
+                  data = path.read_text(encoding="utf-8")
+                  if re.search(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|sb_secret_[A-Za-z0-9_-]{12,}", data):
+                      raise SystemExit(f"Potential secret in {filename}")
+                  for token in re.findall(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", data):
+                      try:
+                          payload = token.split(".")[1]
+                          claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+                      except (ValueError, UnicodeError):
+                          continue
+                      if isinstance(claims, dict) and claims.get("role") == "service_role":
+                          raise SystemExit(f"Privileged JWT in {filename}")
+              target = out / path
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copyfile(path, target)
+              included.add(filename)
+          missing = required - included
+          if missing:
+              raise SystemExit("Required files missing: " + ", ".join(sorted(missing)))
+          (out / ".htaccess").write_text("DirectoryIndex index.html\nAddType application/javascript .mjs\n")
+          print("Deployment manifest:")
+          for filename in sorted(included):
+              print(filename)
+          print(".htaccess")
+          print(f"{len(included)+1} files prepared; no upload in validate mode.")
+          PY
+      - name: Verify SSH and optionally deploy
+        if: inputs.mode != 'validate'
         shell: bash
         env:
+          DEPLOY_MODE: ${{ inputs.mode }}
           SSH_PRIVATE_KEY: ${{ secrets.SIMPLY_SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
@@ -62,4 +137,8 @@ jobs:
           Path(sys.argv[3]).write_text("\n".join(sorted(matches)) + "\n")
           print("DNSSEC-validated ED25519 server key verified")
           PY
-          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; for d in public_html public_html/dkt public_html/rang public_html/staevner; do test -d "$d" && test -w "$d" || exit 1; done; echo "Hosting directories verified"'
+          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; test -d public_html && test -w public_html; echo "Shared document root verified"'
+          if [ "$DEPLOY_MODE" = deploy ]; then
+            scp -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 -r "$RUNNER_TEMP/simply-site/." pistolkomiteen.dk@ssh.simply.com:public_html/
+            echo "Website files uploaded; no remote files deleted."
+          fi
