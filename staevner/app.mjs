@@ -1,5 +1,6 @@
 import {totals,pair,csvCell,paymentTotals} from './model.mjs'
 import {mountProgram} from './program.mjs'
+import {mountBookingPreview} from './booking.mjs'
 const {SUPABASE_KEY:key,SUPABASE_URL:url}=window['DKT_CONFIG']
 const $=s=>document.querySelector(s)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -141,7 +142,7 @@ async function openEvent(id,register=false){
  </div></section>
  <div class="event-facts"><section><h2>Betaling</h2><p>${esc(event.payment)}</p></section><section><h2>Mixed team</h2><p>${event.mixed_shots} skud pr. skytte. Hold kan kombineres på tværs af foreninger og aldersklasser.</p></section><section><h2>Baneanlæg</h2><p>${esc(event.marking)}${manager?` · ${event.active} aktive baner · ${event.lanes-event.active} reservebaner`:''}</p></section></div>
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
- ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><section id="overview"></section><details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
+ ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details><section id="overview"></section><details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  <div id="receipt" role="status"></div>
  ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?'Tilmeldinger':guestMode?'Ny tilmelding':'Mine skytter'}</h2>
  ${guestMode?'<p>Ingen konto nødvendig. Du modtager en kvittering på din kontaktmail.</p>':''}
@@ -160,6 +161,7 @@ async function openEvent(id,register=false){
  }
  if(manager){
   mountProgram($('#program-panel'),event,data.classes,(action,payload={})=>request('/rest/v1/rpc/pistol_event_program',{action,eid:id,payload},true))
+  mountBookingPreview($('#booking-preview'),event,data.classes,data.clubs||[],()=>request('/rest/v1/rpc/pistol_event_program',{action:'list',eid:id,payload:{}},true))
   await refreshPayments()
  }
  if(guestMode)$('#entry-section').scrollIntoView({block:'start'})
