@@ -20,6 +20,11 @@ begin
  batch:=jsonb_build_object('event',settings,'rows',rows1,'previous','[]'::jsonb);
  result:=public.pistol_portal('save',e,batch);
  assert jsonb_array_length(result)=3;
+ assert (select count(*)=1 and bool_and(kind='registration') from pistol_events.receipt_outbox where event=e);
+ assert public.pistol_portal('save',e,jsonb_set(batch,'{previous}',result))=result;
+ assert (select count(*)=1 from pistol_events.receipt_outbox where event=e);
+ assert not has_table_privilege('anon','pistol_events.receipt_outbox','select');
+ assert not has_table_privilege('authenticated','pistol_events.receipt_outbox','insert');
  set constraints all immediate;
  set constraints all deferred;
  batch:=jsonb_set(batch,'{previous}',result);
@@ -51,7 +56,19 @@ begin
  rows1:=jsonb_set(result,'{0,person}','"Test D2"');
  result:=public.pistol_portal('save',e,jsonb_build_object('event',settings,'previous',result,'rows',rows1));
  assert result->0->>'person'='Test D2';
+ assert (select count(*)=2 from pistol_events.receipt_outbox where event=e and kind='registration');
+ -- A partner's name change notifies both contacts without exposing their email.
+ assert (select count(*)=5 from pistol_events.receipt_outbox where event=e);
+ assert not exists(select from pistol_events.receipt_outbox where event=e and snapshot::text like '%@%');
  assert public.pistol_portal('save',e,jsonb_build_object('event',settings,'previous',result,'rows','[]'::jsonb)) is null;
+ assert (select count(*)=7 and count(*) filter(where kind='cancellation')=1 from pistol_events.receipt_outbox where event=e);
+ -- Unpublished draft saves never queue messages.
+ update pistol_events.events set published=false where id=e;
+ select to_jsonb(t) into settings from pistol_events.events t where id=e;
+ perform set_config('request.jwt.claim.sub',manager_id::text,true);
+ result:=public.pistol_portal('read',e);
+ perform public.pistol_portal('save',e,jsonb_build_object('event',settings,'previous',result,'rows',jsonb_set(result,'{0,person}','"Draft edit"')));
+ assert (select count(*)=7 from pistol_events.receipt_outbox where event=e);
  assert (select partner is null and mixed from pistol_events.entries where event=e and id=c);
  set constraints all immediate;
 end $$;
