@@ -17,7 +17,7 @@ test('Guest registration needs no login; edit and administration have separate l
  globalThis.HTMLButtonElement=Button;globalThis.HTMLFormElement=Form
  globalThis.FormData=class {constructor(f){this.fields=f.fields}*[Symbol.iterator](){yield* Object.entries(this.fields)}}
  const requests=[]
- const event={id:'event-1',title:'Test stævne',day:'2027-02-07',deadline:'2027-02-05',venue:'Aarhus',discipline:'10 m',individual_fee:100,team_fee:100,published:true,opened:true,accepting:true,manager:false,marking:'SIUS',active:50,lanes:53,mixed_shots:30,payment:'På stævnedagen'}
+ const event={id:'event-1',title:'Test stævne',day:'2027-02-07',deadline:'2027-02-05',venue:'Aarhus',discipline:'10 m',individual_fee:100,team_fee:100,published:true,opened:true,accepting:true,manager:false,marking:'SIUS',active:50,lanes:53,mixed_shots:30,payment:'På stævnedagen',description:'<test> Arrangørinfo'}
  globalThis.fetch=async(url,args)=>{
   const body=JSON.parse(args.body);requests.push({url,body})
   const response=url.includes('/otp')?{}:url.includes('grant_type=password')?{access_token:'test-session'}:
@@ -32,6 +32,9 @@ test('Guest registration needs no login; edit and administration have separate l
  handlers.click({target:new Button('register','event-1')})
  await waitFor(()=>nodes.get('#content').innerHTML.includes('Ny tilmelding'))
  assert.match(nodes.get('#content').innerHTML,/name="email"/)
+ assert.doesNotMatch(nodes.get('#content').innerHTML,/Klasser og skydetider|aktive baner|reservebaner/)
+ assert.match(nodes.get('#content').innerHTML,/&lt;test&gt; Arrangørinfo/)
+ assert.match(nodes.get('#people').innerHTML,/Slet skytte/)
  handlers.submit({preventDefault(){},target:new Form('entries','',{email:'test@example.invalid',website:''})})
  await waitFor(()=>nodes.get('#receipt').innerHTML.includes('Tilmeldingen er modtaget'))
  assert.equal(requests.filter(r=>r.url.includes('/auth/')).length,0)
