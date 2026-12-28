@@ -1,5 +1,20 @@
 name: Simply deployment
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'config.js'
+      - 'pdf-fonts.json'
+      - '404.html'
+      - 'favicon.ico'
+      - 'robots.txt'
+      - 'admin/**'
+      - 'forening/**'
+      - 'live/**'
+      - 'portal/**'
+      - 'rangliste/**'
+      - 'staevner/**'
   workflow_dispatch:
     inputs:
       mode:
@@ -22,15 +37,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout main
-        if: inputs.mode != 'preflight'
+        if: github.event_name == 'push' || inputs.mode != 'preflight'
         uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Test event logic
-        if: inputs.mode != 'preflight'
+        if: github.event_name == 'push' || inputs.mode != 'preflight'
         run: node --test tests/events.test.mjs
       - name: Prepare and validate public website only
-        if: inputs.mode != 'preflight'
+        if: github.event_name == 'push' || inputs.mode != 'preflight'
         shell: bash
         run: |
           set -euo pipefail
@@ -82,10 +97,10 @@ jobs:
           print(f"{len(included)+1} files prepared; no upload in validate mode.")
           PY
       - name: Verify SSH and optionally deploy
-        if: inputs.mode != 'validate'
+        if: github.event_name == 'push' || inputs.mode != 'validate'
         shell: bash
         env:
-          DEPLOY_MODE: ${{ inputs.mode }}
+          DEPLOY_MODE: ${{ github.event_name == 'push' && 'deploy' || inputs.mode }}
           SSH_PRIVATE_KEY: ${{ secrets.SIMPLY_SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
