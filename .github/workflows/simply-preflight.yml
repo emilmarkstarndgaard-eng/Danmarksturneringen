@@ -23,6 +23,7 @@ on:
         options:
           - validate
           - preflight
+          - verify
           - deploy
         default: validate
 permissions:
@@ -37,15 +38,15 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout main
-        if: github.event_name == 'push' || inputs.mode != 'preflight'
+        if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
         uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Test event logic
-        if: github.event_name == 'push' || inputs.mode != 'preflight'
+        if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
         run: node --test tests/events.test.mjs
       - name: Prepare and validate public website only
-        if: github.event_name == 'push' || inputs.mode != 'preflight'
+        if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
         shell: bash
         run: |
           set -euo pipefail
@@ -97,7 +98,7 @@ jobs:
           print(f"{len(included)+1} files prepared; no upload in validate mode.")
           PY
       - name: Verify SSH and optionally deploy
-        if: github.event_name == 'push' || inputs.mode != 'validate'
+        if: github.event_name == 'push' || inputs.mode == 'preflight' || inputs.mode == 'deploy'
         shell: bash
         env:
           DEPLOY_MODE: ${{ github.event_name == 'push' && 'deploy' || inputs.mode }}
@@ -157,3 +158,30 @@ jobs:
             scp -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 -r "$RUNNER_TEMP/simply-site/." pistolkomiteen.dk@ssh.simply.com:public_html/
             echo "Website files uploaded; no remote files deleted."
           fi
+      - name: Verify new hosting without DNS changes
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'verify'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ip=93.191.156.60
+          failed=0
+          for host in pistolkomiteen.dk www.pistolkomiteen.dk dkt.pistolkomiteen.dk rang.pistolkomiteen.dk staevner.pistolkomiteen.dk; do
+            for path in / /portal/ /live/ /rangliste/ /staevner/ /staevner/model.mjs; do
+              for scheme in http https; do
+                port=80
+                [ "$scheme" = http ] || port=443
+                if result=$(curl --silent --show-error --connect-timeout 8 --max-time 15 --resolve "$host:$port:$ip" -o /dev/null -w '%{http_code} %{content_type} %{redirect_url}' "$scheme://$host$path"); then
+                  echo "$scheme://$host$path $result"
+                  case "$result" in
+                    200*) if [[ "$path" == *.mjs && "$result" != *javascript* ]]; then failed=1; fi ;;
+                    301*|302*|307*|308*) if [ "$scheme" = https ]; then failed=1; fi ;;
+                    *) failed=1 ;;
+                  esac
+                else
+                  echo "Connection or certificate check failed: $scheme://$host$path"
+                  failed=1
+                fi
+              done
+            done
+          done
+          exit "$failed"
