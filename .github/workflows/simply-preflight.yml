@@ -18,13 +18,14 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Validate package, test SSH, or deploy
+        description: Validate, test SSH, deploy website, or deploy private mail worker
         type: choice
         options:
           - validate
           - preflight
           - verify
           - deploy
+          - mail-worker
         default: validate
 permissions:
   contents: read
@@ -38,13 +39,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout main
-        if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
+        if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy' || inputs.mode == 'mail-worker'
         uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Test event logic
         if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
         run: node --test tests/events.test.mjs
+      - name: Test private mail worker
+        if: inputs.mode == 'mail-worker'
+        run: python3 -m unittest discover -s tests -p receipt_worker_test.py
       - name: Prepare and validate public website only
         if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
         shell: bash
@@ -98,7 +102,7 @@ jobs:
           print(f"{len(included)+1} files prepared; no upload in validate mode.")
           PY
       - name: Verify SSH and optionally deploy
-        if: github.event_name == 'push' || inputs.mode == 'preflight' || inputs.mode == 'deploy'
+        if: github.event_name == 'push' || inputs.mode == 'preflight' || inputs.mode == 'deploy' || inputs.mode == 'mail-worker'
         shell: bash
         env:
           DEPLOY_MODE: ${{ github.event_name == 'push' && 'deploy' || inputs.mode }}
@@ -157,6 +161,11 @@ jobs:
           if [ "$DEPLOY_MODE" = deploy ]; then
             scp -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 -r "$RUNNER_TEMP/simply-site/." pistolkomiteen.dk@ssh.simply.com:public_html/
             echo "Website files uploaded; no remote files deleted."
+          fi
+          if [ "$DEPLOY_MODE" = mail-worker ]; then
+          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; command -v python3; python3 --version; test ! -L receipt-private; umask 077; mkdir -p receipt-private; chmod 700 receipt-private; test ! -e receipt-private/receipt_worker.py.new'
+            scp -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 server/receipt_worker.py pistolkomiteen.dk@ssh.simply.com:receipt-private/receipt_worker.py.new
+          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; cd receipt-private; python3 -c "import ast; ast.parse(open(\"receipt_worker.py.new\").read())"; chmod 600 receipt_worker.py.new; mv receipt_worker.py.new receipt_worker.py; echo "Private mail worker deployed; no configuration or cron enabled"'
           fi
       - name: Verify new hosting without DNS changes
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'verify'
