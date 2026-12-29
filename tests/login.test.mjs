@@ -46,6 +46,12 @@ test('Guest registration needs no login; edit and administration have separate l
  assert.doesNotMatch(eventFacts({...program,program_disciplines:[individual]}),/Mixed team/)
  assert.doesNotMatch(setup(program),/name="(individual_fee|team_fee|mixed_shots|mixed_description|opened|published)"/)
  assert.match(setup(program),/name="marking"/)
+ const officials={...program,event_responsible:'Navn <Test>\nKontakt',event_judges:'Dommer A\nDommer B'}
+ assert.match(eventFacts(officials),/<h2>Stævneansvarlig<\/h2><p>Navn &lt;Test&gt;\nKontakt/)
+ assert.match(eventFacts(officials),/<h2>Dommer<\/h2><p>Dommer A\nDommer B/)
+ assert.doesNotMatch(eventFacts({...officials,event_responsible:' ',event_judges:''}),/<h2>(Stævneansvarlig|Dommer)<\/h2>/)
+ assert.match(setup(officials),/name="event_responsible"[^>]*>Navn &lt;Test&gt;/)
+ assert.match(setup(officials),/name="event_judges"[^>]*>Dommer A/)
  const waitFor=async(predicate)=>{for(let i=0;i<100&&(!predicate()||nodes.get("main").inert);i++)await new Promise(r=>setTimeout(r,10));assert.ok(predicate(),nodes.get("#error").textContent)}
  await waitFor(()=>nodes.get('#content').innerHTML.includes('Tilmeld skytter'))
  assert.doesNotMatch(nodes.get('#account').innerHTML,/id="login"/)

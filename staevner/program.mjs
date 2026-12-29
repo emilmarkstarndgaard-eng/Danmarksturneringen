@@ -81,7 +81,7 @@ export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
   <div class="grid">${disciplineSelect(d)}${d.team_only?'':input('discipline',d.id,'individual_fee','Standardpris pr. individuel start',d.individual_fee,'number','required min="0" max="100000"')}</div>
   <div class="row">${check('discipline',d.id,'slot_required','Skydetid skal vælges',d.slot_required)}${d.team_only?'':check('discipline',d.id,'team_enabled','Tillad hold',d.team_enabled)}</div>
   ${d.team_only?`<div class="grid">${input('discipline',d.id,'shots','Antal skud pr. skytte (valgfrit)',d.shots??'','number','min="0" max="10000"')}</div>
-  <label>Oplysninger om disciplinen<textarea data-scope="discipline" data-key="description" data-ref="${esc(d.id)}" maxlength="1000" rows="2">${esc(d.description)}</textarea></label>`:''}
+  <label class="program-description">Oplysninger om disciplinen<textarea data-scope="discipline" data-key="description" data-ref="${esc(d.id)}" maxlength="1000" rows="2">${esc(d.description)}</textarea></label>`:''}
   ${d.team_only?mixedClasses(d):d.team_enabled?`<div class="grid">${input('discipline',d.id,'team_label','Holdtype',d.team_label,'text','required maxlength="100"')}${input('discipline',d.id,'team_size','Antal skytter',d.team_size,'number','required min="2" max="20"')}${input('discipline',d.id,'team_fee','Kr. pr. hold',d.team_fee,'number','required min="0" max="100000"')}</div>`:''}
   ${d.team_only?'':`<details data-class-details="${d.id}"><summary>Klasser og individuelle særpriser (${d.classes.length} valgt)</summary>
   <div class="row">${button('all-classes','Vælg alle',d.id)}${button('no-classes','Fjern alle',d.id)}</div>

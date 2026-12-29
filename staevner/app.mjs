@@ -137,10 +137,13 @@ export function eventFacts(e){
   const details=[d.shots>0?d.shots+' skud pr. skytte.':'',d.description||'',d.team_size+' skytter pr. hold.'].filter(Boolean).join(' ')
   return `<section><h2>${esc(d.team_label||'Mixed team')}</h2><p>${esc(details)}</p></section>`
  }).join(''):mixed.trim()?`<section><h2>Mixed team</h2><p>${esc(mixed)}</p></section>`:''
+ const infoBox=(title,value)=>value?.trim()?`<section><h2>${title}</h2><p>${esc(value)}</p></section>`:''
  const venue=[e.marking,e.manager?e.active+' aktive baner · '+(e.lanes-e.active)+' reservebaner':''].filter(Boolean).join(' · ')
  return `<div class="event-facts"><section><h2>Betaling</h2><p>${esc(e.payment)}</p></section>
  ${mixedBoxes}
- ${venue.trim()?`<section><h2>Baneanlæg</h2><p>${esc(venue)}</p></section>`:''}</div>`
+ ${venue.trim()?`<section><h2>Baneanlæg</h2><p>${esc(venue)}</p></section>`:''}
+ ${infoBox('Stævneansvarlig',e.event_responsible)}
+ ${infoBox('Dommer',e.event_judges)}</div>`
 }
 export function setup(e){
  return `<details class="event-setup"><summary>Stævneopsætning</summary><form id="settings">
@@ -157,6 +160,12 @@ export function setup(e){
  ${e.program_mode?'':`<div class="grid">${field('mixed_shots','Antal skud pr. skytte (0 = vis ikke)',e.mixed_shots,'number','min="0" max="10000"')}</div>
  <label for="event-mixed-description">Oplysninger om Mixed team</label><textarea id="event-mixed-description" name="mixed_description" rows="3" maxlength="1000">${esc(e.mixed_description??'Hold kan kombineres på tværs af foreninger og aldersklasser.')}</textarea>
  <p class="event-muted">Sæt antal skud til 0 og lad teksten være tom, hvis Mixed team ikke skal vises.</p>`}</div>
+ <div class="setup-group"><h3>Stævneansvarlig og dommere</h3>
+ <p class="event-muted">Oplysningerne vises offentligt, når stævnet offentliggøres. Angiv kun kontaktoplysninger, der må vises.</p>
+ <div class="grid event-official-fields">
+ <label>Stævneansvarlig<textarea name="event_responsible" rows="3" maxlength="1000" placeholder="Navn og evt. kontaktoplysninger">${esc(e.event_responsible||'')}</textarea></label>
+ <label>Dommer(e)<textarea name="event_judges" rows="3" maxlength="1000" placeholder="Navn på dommer(e)">${esc(e.event_judges||'')}</textarea></label>
+ </div></div>
  <div class="setup-group">
  <h4>Kapacitet (kun arrangør)</h4><div class="grid">${[
  ['lanes','Fysiske baner'],['active','Aktive baner']

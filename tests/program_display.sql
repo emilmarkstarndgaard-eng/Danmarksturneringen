@@ -19,8 +19,8 @@ begin
  assert (ev->>'program_mode')::boolean;
  assert ev->'program_disciplines'=result->'disciplines';
  assert not (ev?'slots');
- perform public.pistol_portal('settings',e,jsonb_build_object('previous',ev-'manager'-'accepting'-'program_disciplines','next',jsonb_build_object('marking','Papirskiver')));
- assert (select marking='Papirskiver' from pistol_events.events where id=e);
+ perform public.pistol_portal('settings',e,jsonb_build_object('previous',ev-'manager'-'accepting'-'program_disciplines','next',jsonb_build_object('marking','Papirskiver','event_responsible','Ansvarlig','event_judges','Dommer')));
+ assert (select marking='Papirskiver' and event_responsible='Ansvarlig' and event_judges='Dommer' from pistol_events.events where id=e);
  begin
   update pistol_events.events set published=true,opened=true where id=e;
   raise exception 'program mode incorrectly published';
