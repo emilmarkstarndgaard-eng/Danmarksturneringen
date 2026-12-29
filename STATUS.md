@@ -96,3 +96,7 @@
 ## Stævneansvarlig, dommere og tekstfelter
 - Rettet Mixed team-fritekst: feltet har fuld bredde, label over feltet og samme skrifttype, kant og afstand som øvrige felter. Tilføjet valgfrie offentlige informationsbokse for stævneansvarlig (navn og evt. kontakt) og dommer(e), begge redigeres under Stævneopsætning og skjules ved tom værdi. Migration `20261229_event_officials.sql` anvendt. Ingen kontaktoplysninger indsat automatisk.
 - Syntaks, alle 16 JS-tests og SQL-regressionstests (oplysninger, adgang, programvisning, v1-gæstetilmelding og programbooking) med rollback bestået. Open Air stadig skjult/lukket, begge nye felter tomme. Praktisk visuel kontrol afventer administrator. Ingen mail sendt.
+
+## Oprydning af Open Air-testdata
+- Efter administratorens anmodning er to gamle v1-testtilmeldinger og to afsendte testkvitteringsposter fjernet fra Open Air i en afgrænset transaktion. Verificeret: nul gamle tilmeldinger, kvitteringsposter og betalinger; begge discipliner bevaret, stævnet fortsat skjult/lukket. Ingen mail sendt ved oprydningen.
+- Tidligere testdata-sektion skjules i programtilstand, når der hverken er v1-tilmeldinger eller betalingsposter. Legacy-stævner uændrede. 16 JS-tests og syntaks bestået. Offentlig v2-aktivering afventer fortsat integreret booking, kvitteringer og betaling.

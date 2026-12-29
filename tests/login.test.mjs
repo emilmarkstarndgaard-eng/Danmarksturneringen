@@ -26,7 +26,10 @@ test('Guest registration needs no login; edit and administration have separate l
   body.action==='read'?[]:{mail:args.headers.Authorization?'test@example.invalid':null,events:[event],classes:[{id:6,label:'Herre'}],clubs:[]}
   return {ok:true,json:async()=>response}
  }
- const {eventFacts,setup,prices}=await import('../staevner/app.mjs')
+ const {eventFacts,setup,prices,hasLegacyData}=await import('../staevner/app.mjs')
+ assert.equal(hasLegacyData([],[]),false)
+ assert.equal(hasLegacyData([{id:'old'}],[]),true)
+ assert.equal(hasLegacyData([],[{id:'payment'}]),true)
  const custom={...event,manager:true,payment:'<Betaling>',mixed_shots:0,mixed_description:'Fælles klasse',marking:'Ny markering'}
  assert.match(eventFacts(custom),/&lt;Betaling&gt;/)
  assert.match(eventFacts(custom),/Fælles klasse/)

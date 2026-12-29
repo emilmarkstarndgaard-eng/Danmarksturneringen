@@ -172,15 +172,17 @@ export function setup(e){
  ].map(([k,l])=>field(k,l,e[k],'number','min="1"')).join('')}</div></div>
  <div class="row">${e.program_mode?'<p class="event-muted">Offentlig tilmelding er låst, indtil det nye tilmeldingsflow er klar.</p>':check('published','Offentliggør stævne',e.published)+check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
+export const hasLegacyData=(entries,payments)=>entries.length>0||payments.length>0
 async function openEvent(id,register=false){
  paymentRows=[]
  event=data.events.find(e=>e.id===id)
  if(!event)return load()
  const {manager,accepting,program_disciplines,...rest}=event
  guestMode=!data.mail&&register&&accepting
- const showEntries=event.program_mode?Boolean(manager):Boolean(data.mail)||guestMode
  settings=rest
  previous=data.mail?await rpc('read'):[]
+ if(manager&&event.program_mode)paymentRows=await paymentRpc('list')
+ const showEntries=event.program_mode?Boolean(manager)&&hasLegacyData(previous,paymentRows):Boolean(data.mail)||guestMode
  rows=structuredClone(previous)
  $('#content').innerHTML=`<div class="event-back">${btn('back','← Alle stævner','','text-action')}</div>
  <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted" id="event-discipline">${esc(disciplineLabel(event))}</p></div>${statusBadge(event)}</div>
@@ -192,7 +194,8 @@ async function openEvent(id,register=false){
  <div id="event-fact-summary">${eventFacts(event)}</div>
  ${manager?`<div class="event-facts-edit">${btn('edit-facts','Redigér oplysninger','','text-action')}</div>`:''}
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
- ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details>'+(event.program_mode?'<details class="registration-card"><summary>Tidligere testdata (gammel model)</summary>':'')+'<section id="overview"></section><details id="payment-panel"><summary>'+(event.program_mode?'Tidligere betalingsregistrering (gammel model)':'Betalingsregistrering')+'</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
+ ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details>':''}
+ ${manager&&showEntries?(event.program_mode?'<details class="registration-card"><summary>Tidligere testdata (gammel model)</summary>':'')+'<section id="overview"></section><details id="payment-panel"><summary>'+(event.program_mode?'Tidligere betalingsregistrering (gammel model)':'Betalingsregistrering')+'</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  <div id="receipt" role="status"></div>
  ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?(event.program_mode?'Tidligere testtilmeldinger (gammel model)':'Tilmeldinger'):guestMode?'Ny tilmelding':'Mine skytter'}</h2>
  ${guestMode?'<p>Ingen konto nødvendig. Du modtager en kvittering på din kontaktmail.</p>':''}
@@ -204,7 +207,7 @@ async function openEvent(id,register=false){
  ${guestMode?`<label class="registration-contact">Kontaktmail<input id="registration-email" name="email" type="email" required autocomplete="email" maxlength="254" value="${esc(loginEmail)}"></label><label class="registration-trap" aria-hidden="true">Hjemmeside<input name="website" tabindex="-1" autocomplete="off"></label>`:''}
  <div id="people"></div>${event.program_mode?'':`<div class="row">${btn('add','+ Tilføj skytte')}</div>`}
  <div id="total" class="total"></div><div class="row"><button type="submit">${guestMode?'Bekræft tilmelding':'Gem tilmelding'}</button></div></fieldset></form></section>`:''}
- ${manager&&event.program_mode?'</details>':''}
+ ${manager&&event.program_mode&&showEntries?'</details>':''}
 `
  if(showEntries){
   if(!manager&&accepting&&!rows.length)add()
@@ -223,7 +226,7 @@ async function openEvent(id,register=false){
    $('#event-fact-summary').innerHTML=eventFacts(event)
   })
   mountBookingPreview($('#booking-preview'),event,data.classes,data.clubs||[],()=>request('/rest/v1/rpc/pistol_event_program',{action:'list',eid:id,payload:{}},true))
-  await refreshPayments()
+  if(showEntries){if(event.program_mode)drawPayments();else await refreshPayments()}
  }
  if(guestMode)$('#entry-section').scrollIntoView({block:'start'})
 }
