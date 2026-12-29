@@ -26,7 +26,7 @@ test('Guest registration needs no login; edit and administration have separate l
   body.action==='read'?[]:{mail:args.headers.Authorization?'test@example.invalid':null,events:[event],classes:[{id:6,label:'Herre'}],clubs:[]}
   return {ok:true,json:async()=>response}
  }
- const {eventFacts,setup}=await import('../staevner/app.mjs')
+ const {eventFacts,setup,prices}=await import('../staevner/app.mjs')
  const custom={...event,manager:true,payment:'<Betaling>',mixed_shots:0,mixed_description:'Fælles klasse',marking:'Ny markering'}
  assert.match(eventFacts(custom),/&lt;Betaling&gt;/)
  assert.match(eventFacts(custom),/Fælles klasse/)
@@ -35,6 +35,17 @@ test('Guest registration needs no login; edit and administration have separate l
  assert.doesNotMatch(eventFacts({...custom,manager:false}),/aktive baner|reservebaner/)
  assert.doesNotMatch(eventFacts({...custom,manager:false,marking:'',mixed_description:''}),/Mixed team|Baneanlæg/)
  for(const key of ['payment','mixed_shots','mixed_description','marking'])assert.match(setup(custom),new RegExp('name="'+key+'"'))
+ const individual={label:'10 m luftpistol',team_only:false,individual_fee:100,team_size:null,classes:[{fee:50},{fee:null},{fee:75}]}
+ const mixed={label:'10 m luftpistol – Mixed team',team_only:true,team_label:'Mixed team',team_fee:140,team_size:2,shots:35,description:'<Fælles klasse>',classes:[{fee:null}]}
+ const program={...custom,program_mode:true,program_disciplines:[individual,mixed]}
+ assert.match(prices(program),/50–100 kr./)
+ assert.match(prices(program),/140 kr./)
+ assert.doesNotMatch(prices(program),/>0 kr\.<\/strong>/)
+ assert.match(eventFacts(program),/35 skud pr. skytte/)
+ assert.match(eventFacts(program),/&lt;Fælles klasse&gt;/)
+ assert.doesNotMatch(eventFacts({...program,program_disciplines:[individual]}),/Mixed team/)
+ assert.doesNotMatch(setup(program),/name="(individual_fee|team_fee|mixed_shots|mixed_description|opened|published)"/)
+ assert.match(setup(program),/name="marking"/)
  const waitFor=async(predicate)=>{for(let i=0;i<100&&(!predicate()||nodes.get("main").inert);i++)await new Promise(r=>setTimeout(r,10));assert.ok(predicate(),nodes.get("#error").textContent)}
  await waitFor(()=>nodes.get('#content').innerHTML.includes('Tilmeld skytter'))
  assert.doesNotMatch(nodes.get('#account').innerHTML,/id="login"/)

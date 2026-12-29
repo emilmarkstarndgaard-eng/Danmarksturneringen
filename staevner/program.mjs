@@ -49,7 +49,7 @@ function mixedClasses(d){
 const number=v=>v===''||v===null||v===undefined?null:Number(v)
 export function programPayload(state){
  return {revision:state.revision??null,end_day:state.end_day,opens_at:copenhagenTime(state.opens_at),
- disciplines:state.disciplines.map(d=>({id:d.id,label:d.label.trim(),individual_fee:d.team_only?0:number(d.individual_fee),slot_required:d.slot_required,team_only:Boolean(d.team_only),
+ disciplines:state.disciplines.map(d=>({id:d.id,label:d.label.trim(),individual_fee:d.team_only?0:number(d.individual_fee),slot_required:d.slot_required,team_only:Boolean(d.team_only),shots:number(d.shots),description:(d.description||'').trim(),
  team_label:d.team_only?'Mixed team':d.team_enabled?d.team_label.trim():null,team_size:d.team_only?2:d.team_enabled?number(d.team_size):null,team_fee:d.team_only||d.team_enabled?number(d.team_fee):null,
  classes:d.classes.map(c=>({category:Number(c.category),fee:d.team_only?null:number(c.fee)}))})),
  slots:state.slots.map(s=>({id:s.id,label:s.label.trim(),starts_at:copenhagenTime(s.starts_at),ends_at:copenhagenTime(s.ends_at),
@@ -58,13 +58,13 @@ export function programPayload(state){
 export function programState(snapshot,event){
  return {revision:snapshot.program?.revision??null,end_day:snapshot.program?.end_day??event.day,
  opens_at:localTime(snapshot.program?.opens_at),locked:snapshot.has_bookings,
- disciplines:snapshot.disciplines.map(d=>({...d,team_only:Boolean(d.team_only),team_enabled:d.team_size!==null,team_label:d.team_label??'',team_size:d.team_size??2,team_fee:d.team_fee??event.team_fee,classes:d.classes.map(c=>({...c,fee:c.fee??''}))})),
+ disciplines:snapshot.disciplines.map(d=>({...d,team_only:Boolean(d.team_only),shots:d.shots??'',description:d.description??'',team_enabled:d.team_size!==null,team_label:d.team_label??'',team_size:d.team_size??2,team_fee:d.team_fee??event.team_fee,classes:d.classes.map(c=>({...c,fee:c.fee??''}))})),
  slots:snapshot.slots.map(s=>({...s,starts_at:localTime(s.starts_at),ends_at:localTime(s.ends_at)}))}
 }
 const input=(scope,id,key,label,value,type='text',extra='')=>`<label>${label}<input data-scope="${scope}" data-key="${key}" data-ref="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`
 const check=(scope,id,key,label,value)=>`<label><input type="checkbox" data-scope="${scope}" data-key="${key}" data-ref="${id}" ${value?'checked':''}> ${esc(label)}</label>`
 const button=(action,label,id='',cls='')=>`<button type="button" class="${cls}" data-program-action="${action}" data-ref="${id}">${label}</button>`
-export function mountProgram(panel,event,classes,api){
+export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
  if(!panel)return
  let state,busy=false
  const content=panel.querySelector('[data-program-content]')
@@ -80,6 +80,8 @@ export function mountProgram(panel,event,classes,api){
   ${state.disciplines.map((d,i)=>`<article class="program-card"><div class="row"><strong>${esc(d.label||'Disciplin '+(i+1))}</strong>${button('remove-discipline','Fjern disciplin',d.id,'danger')}</div>
   <div class="grid">${disciplineSelect(d)}${d.team_only?'':input('discipline',d.id,'individual_fee','Standardpris pr. individuel start',d.individual_fee,'number','required min="0" max="100000"')}</div>
   <div class="row">${check('discipline',d.id,'slot_required','Skydetid skal vælges',d.slot_required)}${d.team_only?'':check('discipline',d.id,'team_enabled','Tillad hold',d.team_enabled)}</div>
+  ${d.team_only?`<div class="grid">${input('discipline',d.id,'shots','Antal skud pr. skytte (valgfrit)',d.shots??'','number','min="0" max="10000"')}</div>
+  <label>Oplysninger om disciplinen<textarea data-scope="discipline" data-key="description" data-ref="${esc(d.id)}" maxlength="1000" rows="2">${esc(d.description)}</textarea></label>`:''}
   ${d.team_only?mixedClasses(d):d.team_enabled?`<div class="grid">${input('discipline',d.id,'team_label','Holdtype',d.team_label,'text','required maxlength="100"')}${input('discipline',d.id,'team_size','Antal skytter',d.team_size,'number','required min="2" max="20"')}${input('discipline',d.id,'team_fee','Kr. pr. hold',d.team_fee,'number','required min="0" max="100000"')}</div>`:''}
   ${d.team_only?'':`<details data-class-details="${d.id}"><summary>Klasser og individuelle særpriser (${d.classes.length} valgt)</summary>
   <div class="row">${button('all-classes','Vælg alle',d.id)}${button('no-classes','Fjern alle',d.id)}</div>
@@ -107,7 +109,7 @@ export function mountProgram(panel,event,classes,api){
  }
  panel.addEventListener('toggle',()=>{if(panel.open)load()})
  content.addEventListener('input',e=>{
-  if(busy||!state||state.locked||!(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement))return
+  if(busy||!state||state.locked||!(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement))return
   const t=e.target,{scope,key,ref}=t.dataset
   const d=state.disciplines.find(x=>x.id===ref),s=state.slots.find(x=>x.id===ref)
   if(scope==='program')state[key]=t.value
@@ -138,9 +140,9 @@ export function mountProgram(panel,event,classes,api){
   if(action==='add-slot')state.slots.push({id:crypto.randomUUID(),label:'',starts_at:event.day+'T09:00',ends_at:event.day+'T11:00',capacity:event.active??10,disciplines:state.disciplines.length===1?[state.disciplines[0].id]:[]})
   if(action==='remove-slot'&&confirm('Fjern skydetiden?'))state.slots=state.slots.filter(s=>s.id!==ref)
   if(action==='save'){
-   for(const input of content.querySelectorAll('input,select'))if(!input.checkValidity()){input.reportValidity();return}
+   for(const input of content.querySelectorAll('input,select,textarea'))if(!input.checkValidity()){input.reportValidity();return}
    busy=true;content.inert=true
-   try{state=programState(await api('save',programPayload(state)),event);render();setFeedback('Programkladden er gemt. Det offentlige tilmeldingsflow er uændret.')}
+   try{const snapshot=await api('save',programPayload(state));state=programState(snapshot,event);render();onSaved(snapshot);setFeedback('Programkladden er gemt. Det offentlige tilmeldingsflow er uændret.')}
    catch(err){setFeedback(err.message,true)}
    finally{busy=false;content.inert=false}
    return

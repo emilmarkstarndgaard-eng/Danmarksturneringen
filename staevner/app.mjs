@@ -91,9 +91,26 @@ const btn=(action,label,id='',cls='')=>`<button type="button" class="${cls}" dat
 const category=id=>data.classes.find(c=>c.id===Number(id))?.label
 const mate=r=>rows.find(x=>x.id===r.partner)?.person||(r.partner?'Makker på anden tilmelding':r.mixed?'Søger makker':'–')
 const statusBadge=e=>`<span class="event-status ${e.accepting?'is-open':''}">${status(e)}</span>`
-const prices=e=>`<div class="event-prices"><div><span>Individuel</span><strong>${e.individual_fee} kr.</strong><small>pr. skytte</small></div><div><span>Mixed team</span><strong>${e.team_fee} kr.</strong><small>pr. hold</small></div></div>`
+const disciplineList=e=>e.program_disciplines||[]
+const disciplineLabel=e=>e.program_mode?disciplineList(e).map(d=>d.label).join(' · '):e.discipline
+export function prices(e){
+ const box=(label,fee,unit)=>`<div><span>${esc(label)}</span><strong>${esc(fee)} kr.</strong><small>pr. ${unit}</small></div>`
+ let boxes=[]
+ if(e.program_mode){
+  for(const d of disciplineList(e)){
+   if(!d.team_only){
+    const fees=d.classes.map(c=>c.fee??d.individual_fee)
+    if(!fees.length)fees.push(d.individual_fee)
+    const min=Math.min(...fees),max=Math.max(...fees)
+    boxes.push(box(d.label,min===max?min:min+'–'+max,'start'))
+   }
+   if(d.team_size!=null)boxes.push(box(d.team_only?d.label:d.label+' · '+d.team_label,d.team_fee,'hold'))
+  }
+ }else boxes=[box('Individuel',e.individual_fee,'skytte'),box('Mixed team',e.team_fee,'hold')]
+ return boxes.length?`<div class="event-prices">${boxes.join('')}</div>`:''
+}
 const eventMeta=e=>`<dl class="event-meta"><div><dt>Dato</dt><dd>${date(e.day)}</dd></div><div><dt>Sted</dt><dd>${esc(e.venue)}</dd></div><div><dt>Tilmeldingsfrist</dt><dd>${date(e.deadline)} kl. 23.59</dd></div></dl>`
-const card=e=>`<section class="event-card"><div class="event-card-top"><div><h2>${esc(e.title)}</h2><p class="event-muted">${esc(e.discipline)}</p></div>${statusBadge(e)}</div>${eventMeta(e)}${prices(e)}<div class="event-card-actions">${btn('open',e.manager?'Administrér stævne':'Se stævne',e.id,e.manager||!e.accepting?'primary':'')}${!e.manager&&e.accepting?btn('register','Tilmeld skytter',e.id,'primary'):''}</div></section>`
+const card=e=>`<section class="event-card"><div class="event-card-top"><div><h2>${esc(e.title)}</h2><p class="event-muted">${esc(disciplineLabel(e))}</p></div>${statusBadge(e)}</div>${eventMeta(e)}${prices(e)}<div class="event-card-actions">${btn('open',e.manager?'Administrér stævne':'Se stævne',e.id,e.manager||!e.accepting?'primary':'')}${!e.manager&&e.accepting?btn('register','Tilmeld skytter',e.id,'primary'):''}</div></section>`
 async function load(id){
  const hadToken=Boolean(token())
  try{data=await rpc('list')}
@@ -116,9 +133,13 @@ function field(key,label,value,type='text',extra=''){
 const check=(key,label,value)=>`<label><input type="checkbox" name="${key}" ${value?'checked':''}> ${label}</label>`
 export function eventFacts(e){
  const mixed=[e.mixed_shots>0?e.mixed_shots+' skud pr. skytte.':'',e.mixed_description??'Hold kan kombineres på tværs af foreninger og aldersklasser.'].filter(Boolean).join(' ')
+ const mixedBoxes=e.program_mode?disciplineList(e).filter(d=>d.team_only).map(d=>{
+  const details=[d.shots>0?d.shots+' skud pr. skytte.':'',d.description||'',d.team_size+' skytter pr. hold.'].filter(Boolean).join(' ')
+  return `<section><h2>${esc(d.team_label||'Mixed team')}</h2><p>${esc(details)}</p></section>`
+ }).join(''):mixed.trim()?`<section><h2>Mixed team</h2><p>${esc(mixed)}</p></section>`:''
  const venue=[e.marking,e.manager?e.active+' aktive baner · '+(e.lanes-e.active)+' reservebaner':''].filter(Boolean).join(' · ')
  return `<div class="event-facts"><section><h2>Betaling</h2><p>${esc(e.payment)}</p></section>
- ${mixed.trim()?`<section><h2>Mixed team</h2><p>${esc(mixed)}</p></section>`:''}
+ ${mixedBoxes}
  ${venue.trim()?`<section><h2>Baneanlæg</h2><p>${esc(venue)}</p></section>`:''}</div>`
 }
 export function setup(e){
@@ -127,59 +148,71 @@ export function setup(e){
  ['title','Stævnenavn'],['venue','Sted'],['day','Dato','date'],['deadline','Tilmeldingsfrist','date']
  ].map(([k,l,t])=>field(k,l,e[k],t)).join('')}</div>
  <label for="event-description">Uddybende information til deltagerne</label><textarea id="event-description" name="description" rows="5" maxlength="6000" placeholder="Skriv f.eks. program, praktiske forhold, regler eller kontaktoplysninger.">${esc(e.description||'')}</textarea></div>
- <div class="setup-group"><h3>Gebyrer · ${esc(e.discipline)}</h3><div class="grid">${[
+ ${e.program_mode?'':`<div class="setup-group"><h3>Gebyrer · ${esc(e.discipline)}</h3><div class="grid">${[
  ['individual_fee','Kr. pr. individuel start'],['team_fee','Kr. pr. hold']
- ].map(([k,l])=>field(k,l,e[k],'number','min="0" max="100000"')).join('')}</div></div>
- <div class="setup-group" id="event-facts-settings"><h3>Betaling og Mixed team</h3>
+ ].map(([k,l])=>field(k,l,e[k],'number','min="0" max="100000"')).join('')}</div></div>`}
+ <div class="setup-group" id="event-facts-settings"><h3>Betaling og skivesystem</h3>
  <label for="event-payment">Betalingsoplysninger</label><textarea id="event-payment" name="payment" rows="2" required maxlength="1000">${esc(e.payment)}</textarea>
- <div class="grid">${field('mixed_shots','Antal skud pr. skytte (0 = vis ikke)',e.mixed_shots,'number','min="0" max="10000"')}</div>
+ <label>Skivesystem (vises til deltagere)<input name="marking" value="${esc(e.marking)}" maxlength="150" placeholder="F.eks. SIUS, Megalink eller papirskiver"></label>
+ ${e.program_mode?'':`<div class="grid">${field('mixed_shots','Antal skud pr. skytte (0 = vis ikke)',e.mixed_shots,'number','min="0" max="10000"')}</div>
  <label for="event-mixed-description">Oplysninger om Mixed team</label><textarea id="event-mixed-description" name="mixed_description" rows="3" maxlength="1000">${esc(e.mixed_description??'Hold kan kombineres på tværs af foreninger og aldersklasser.')}</textarea>
- <p class="event-muted">Sæt antal skud til 0 og lad teksten være tom, hvis Mixed team ikke skal vises.</p></div>
- <div class="setup-group"><h3>Baneanlæg</h3><label>Skivesystem (vises til deltagere)<input name="marking" value="${esc(e.marking)}" maxlength="150" placeholder="F.eks. SIUS"></label>
+ <p class="event-muted">Sæt antal skud til 0 og lad teksten være tom, hvis Mixed team ikke skal vises.</p>`}</div>
+ <div class="setup-group">
  <h4>Kapacitet (kun arrangør)</h4><div class="grid">${[
  ['lanes','Fysiske baner'],['active','Aktive baner']
  ].map(([k,l])=>field(k,l,e[k],'number','min="1"')).join('')}</div></div>
- <div class="row">${check('published','Offentliggør stævne',e.published)}${check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
+ <div class="row">${e.program_mode?'<p class="event-muted">Offentlig tilmelding er låst, indtil det nye tilmeldingsflow er klar.</p>':check('published','Offentliggør stævne',e.published)+check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
 async function openEvent(id,register=false){
  paymentRows=[]
  event=data.events.find(e=>e.id===id)
  if(!event)return load()
- const {manager,accepting,...rest}=event
+ const {manager,accepting,program_disciplines,...rest}=event
  guestMode=!data.mail&&register&&accepting
- const showEntries=Boolean(data.mail)||guestMode
+ const showEntries=event.program_mode?Boolean(manager):Boolean(data.mail)||guestMode
  settings=rest
  previous=data.mail?await rpc('read'):[]
  rows=structuredClone(previous)
  $('#content').innerHTML=`<div class="event-back">${btn('back','← Alle stævner','','text-action')}</div>
- <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted">${esc(event.discipline)}</p></div>${statusBadge(event)}</div>
- ${eventMeta(event)}${prices(event)}
+ <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted" id="event-discipline">${esc(disciplineLabel(event))}</p></div>${statusBadge(event)}</div>
+ ${eventMeta(event)}<div id="event-price-summary">${prices(event)}</div>
  <div class="event-card-actions">
  ${!showEntries&&accepting?btn('register','Tilmeld skytter',event.id,'primary'):''}
  ${!data.mail?btn('auth-change','Ændr tilmelding',event.id,'text-action'):''}
  </div></section>
- ${eventFacts(event)}
+ <div id="event-fact-summary">${eventFacts(event)}</div>
  ${manager?`<div class="event-facts-edit">${btn('edit-facts','Redigér oplysninger','','text-action')}</div>`:''}
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
- ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details><section id="overview"></section><details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
+ ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details>'+(event.program_mode?'<details class="registration-card"><summary>Tidligere testdata (gammel model)</summary>':'')+'<section id="overview"></section><details id="payment-panel"><summary>'+(event.program_mode?'Tidligere betalingsregistrering (gammel model)':'Betalingsregistrering')+'</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  <div id="receipt" role="status"></div>
- ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?'Tilmeldinger':guestMode?'Ny tilmelding':'Mine skytter'}</h2>
+ ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?(event.program_mode?'Tidligere testtilmeldinger (gammel model)':'Tilmeldinger'):guestMode?'Ny tilmelding':'Mine skytter'}</h2>
  ${guestMode?'<p>Ingen konto nødvendig. Du modtager en kvittering på din kontaktmail.</p>':''}
- <p>Tilføj begge skytter for et komplet hold, og vælg derefter makker. En skytte uden makker betaler først holdgebyr, når holdet er samlet.</p>
+ <p>${event.program_mode?'Disse tilmeldinger er fra den tidligere model og indgår ikke i den nye programkladde.':'Tilføj begge skytter for et komplet hold, og vælg derefter makker. En skytte uden makker betaler først holdgebyr, når holdet er samlet.'}</p>
  ${manager?`<div class="grid"><label>Søg<input type="search" id="search" placeholder="Navn, forening eller mail"></label>
  <label>Vis<select id="filter"><option value="">Alle</option><option value="individual">Individuelle</option><option value="paired">Komplette hold</option><option value="waiting">Uden makker</option></select></label></div><div class="row">${btn('csv','Eksportér CSV')}</div>`:''}
  <datalist id="clubs">${(data.clubs||[]).map(n=>'<option value="'+esc(n)+'"></option>').join('')}</datalist>
  <form id="entries"><fieldset ${manager||accepting?'':'disabled'}>
  ${guestMode?`<label class="registration-contact">Kontaktmail<input id="registration-email" name="email" type="email" required autocomplete="email" maxlength="254" value="${esc(loginEmail)}"></label><label class="registration-trap" aria-hidden="true">Hjemmeside<input name="website" tabindex="-1" autocomplete="off"></label>`:''}
- <div id="people"></div><div class="row">${btn('add','+ Tilføj skytte')}</div>
+ <div id="people"></div>${event.program_mode?'':`<div class="row">${btn('add','+ Tilføj skytte')}</div>`}
  <div id="total" class="total"></div><div class="row"><button type="submit">${guestMode?'Bekræft tilmelding':'Gem tilmelding'}</button></div></fieldset></form></section>`:''}
+ ${manager&&event.program_mode?'</details>':''}
 `
  if(showEntries){
   if(!manager&&accepting&&!rows.length)add()
   else draw()
  }
  if(manager){
-  mountProgram($('#program-panel'),event,data.classes,(action,payload={})=>request('/rest/v1/rpc/pistol_event_program',{action,eid:id,payload},true))
+  mountProgram($('#program-panel'),event,data.classes,(action,payload={})=>request('/rest/v1/rpc/pistol_event_program',{action,eid:id,payload},true),snapshot=>{
+   if(event?.id!==id)return
+   if(!event.program_mode){
+    if(!event.published&&!event.opened&&!previous.length)run(async()=>{await load(id);$('#program-panel').open=true})
+    return
+   }
+   event.program_disciplines=snapshot.disciplines
+   $('#event-discipline').textContent=disciplineLabel(event)
+   $('#event-price-summary').innerHTML=prices(event)
+   $('#event-fact-summary').innerHTML=eventFacts(event)
+  })
   mountBookingPreview($('#booking-preview'),event,data.classes,data.clubs||[],()=>request('/rest/v1/rpc/pistol_event_program',{action:'list',eid:id,payload:{}},true))
   await refreshPayments()
  }
@@ -225,7 +258,7 @@ function summary(){
  $('#total').innerHTML=`${singles} individuelle × ${event.individual_fee} kr. + ${teams} hold × ${event.team_fee} kr. · <strong>I alt ${fee} kr.</strong><br>${waiting.length} søger makker${external.length?` · Derudover ${external.length} hold på tværs af tilmeldinger à ${event.team_fee} kr. pr. hold, betales én gang.`:''}`
  if(!event.manager)return
  const counts=fn=>Object.entries(rows.reduce((acc,r)=>{const k=fn(r)||'Ikke valgt';acc[k]=(acc[k]||0)+1;return acc},Object.create(null)))
- $('#overview').innerHTML=`<h2>Overblik</h2><div class="grid">${[[singles,'Individuelle'],[teams,'Mixed teams'],[waiting.length,'Uden makker'],[fee+' kr.','Forventet gebyr']].map(([n,l])=>`<article><b class="metric">${n}</b>${l}</article>`).join('')}</div>
+ $('#overview').innerHTML=`<h2>${event.program_mode?'Tidligere testtilmeldinger · overblik':'Overblik'}</h2><div class="grid">${[[singles,'Individuelle'],[teams,'Mixed teams'],[waiting.length,'Uden makker'],[fee+' kr.','Forventet gebyr']].map(([n,l])=>`<article><b class="metric">${n}</b>${l}</article>`).join('')}</div>
  <div class="grid">${table(['Klasse','Antal'],counts(r=>category(r.category)))}${table(['Forening','Antal'],counts(r=>r.club))}</div>
  <h3>Komplette hold</h3>${table(['Skytte','Makker'],rows.filter(r=>r.partner&&r.id<r.partner).map(r=>[r.person,mate(r)]))}
  <h3>Søger makker</h3>${table(['Skytte','Forening'],waiting.map(r=>[r.person,r.club]))}<p>Vælg eller fjern makker under Tilmeldinger. Gem ændringerne nederst.</p>`
