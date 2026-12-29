@@ -1,3 +1,4 @@
+import {mountStartlists} from './startlists.mjs'
 import {totals,pair,csvCell,paymentTotals} from './model.mjs'
 import {mountProgram} from './program.mjs'
 import {mountBookingPreview,mountProgramAdmin,mountBooking,participantRegistrationMarkup} from './booking.mjs'
@@ -173,6 +174,13 @@ export function setup(e){
  <div class="row">${e.program_mode&&!e.program_live?'<p class="event-muted">Offentlig tilmelding er låst, indtil det nye tilmeldingsflow er godkendt.</p>':check('published','Offentliggør stævne',e.published)+check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
 export const hasLegacyData=(entries,payments)=>entries.length>0||payments.length>0
+let activeAdminTab='setup'
+function chooseAdminTab(key){
+ const tab=$('[data-admin-tab="'+key+'"]');if(!tab)return
+ activeAdminTab=key
+ document.querySelectorAll('[data-admin-tab]').forEach(b=>b.setAttribute('aria-pressed',String(b===tab)))
+ document.querySelectorAll('[data-admin-panel]').forEach(p=>{p.hidden=p.dataset.adminPanel!==key;if(!p.hidden)p.open=true;else p.open=false})
+}
 async function openEvent(id,register=false){
  paymentRows=[]
  event=data.events.find(e=>e.id===id)
@@ -197,8 +205,10 @@ async function openEvent(id,register=false){
  <div id="event-fact-summary">${eventFacts(event)}</div>
  ${manager?`<div class="event-facts-edit">${btn('edit-facts','Redigér oplysninger','','text-action')}</div>`:''}
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
+ ${manager&&event.program_mode?'<nav class="admin-tabs" aria-label="Stævneadministration"><button type="button" data-admin-tab="setup">Opsætning</button><button type="button" data-admin-tab="registrations">Tilmeldinger</button><button type="button" data-admin-tab="startlists">Startlister</button><button type="button" data-admin-tab="payments">Betaling</button></nav>':''}
  ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details>':''}
  ${manager&&event.program_mode?'<details id="program-admin"><summary>Tilmeldinger</summary><p class="booking-preview-note">Arrangørens gemte tilmeldinger i den nye model. Kvitteringsmail sendes kun for offentliggjorte stævner.</p><div data-program-admin-content>Åbn for at hente tilmeldinger.</div></details>':''}
+ ${manager&&event.program_mode?'<details id="startlist-panel"><summary>Startlister · kladde</summary><div role="status" aria-live="polite"></div><div data-startlist-content>Henter startlister …</div></details>':''}
  ${manager?'<details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. komplet hold. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  ${manager&&showEntries?(event.program_mode?'<details class="registration-card"><summary>Tidligere testdata (gammel model)</summary>':'')+'<section id="overview"></section>':''}
  <div id="receipt" role="status"></div>
@@ -233,7 +243,13 @@ async function openEvent(id,register=false){
    $('#event-fact-summary').innerHTML=eventFacts(event)
   })
   mountBookingPreview($('#booking-preview'),event,data.classes,data.clubs||[],()=>request('/rest/v1/rpc/pistol_event_program',{action:'list',eid:id,payload:{}},true))
-  if(event.program_mode)mountProgramAdmin($('#program-admin'),{clubs:data.clubs||[],api:(action,payload={})=>request('/rest/v1/rpc/pistol_program_admin',{action,eid:id,payload},true),onChanged:async()=>{await load(id);$('#program-admin').open=true}})
+  if(event.program_mode)mountProgramAdmin($('#program-admin'),{clubs:data.clubs||[],api:(action,payload={})=>request('/rest/v1/rpc/pistol_program_admin',{action,eid:id,payload},true),onChanged:async()=>{activeAdminTab='registrations';await load(id);$('#program-admin').open=true}})
+  if(event.program_mode){
+   mountStartlists($('#startlist-panel'),(action,payload={})=>request('/rest/v1/rpc/pistol_startlists',{action,eid:id,payload},true))
+   for(const [selector,tab] of [['.event-setup','setup'],['#program-panel','setup'],['#booking-preview','registrations'],['#program-admin','registrations'],['#startlist-panel','startlists'],['#payment-panel','payments']])$(selector).dataset.adminPanel=tab
+   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>chooseAdminTab(b.dataset.adminTab)))
+   chooseAdminTab(activeAdminTab)
+  }
   if(event.program_mode)drawPayments();else await refreshPayments()
  }
  if(programGuest||programParticipant){
@@ -370,7 +386,7 @@ document.addEventListener('click',({target:t})=>{
  }
  if(action==='edit-facts'){
   if(!event?.manager)return
-  const details=$('.event-setup');details.open=true
+  chooseAdminTab('setup');const details=$('.event-setup');details.open=true
   $('#event-facts-settings').scrollIntoView({block:'start'})
   $('#event-payment').focus({preventScroll:true})
   return
