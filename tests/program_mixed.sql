@@ -42,6 +42,11 @@ begin
  update pistol_events.program_starts set category=101 where event=e and id=r2;
  insert into pistol_events.program_team_members values(e,t,d,r2);
  assert (select count(*)=1 and sum(amount)=100 from pistol_events.program_fee_items(e));
+ assert jsonb_array_length(public.pistol_payments('list',e))=1;
+ assert public.pistol_payments('list',e)->0->>'item_key'='pt:'||t::text;
+ assert (public.pistol_payments('list',e)->0->>'due')::int=100;
+ assert (pistol_events.program_receipt_snapshot(e,'a@example.invalid')->'fees'->>'total')::int=100;
+ assert jsonb_array_length(pistol_events.program_receipt_snapshot(e,'a@example.invalid')->'teams')=1;
  begin update pistol_events.program_starts set category=102 where event=e and id=r2; raise exception 'different categories accepted';
  exception when others then assert sqlerrm='Mixed team skal have én fælles holdklasse'; end;
  assert not exists(select from pistol_events.receipt_outbox where event=e);

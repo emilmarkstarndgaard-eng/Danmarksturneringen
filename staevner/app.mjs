@@ -182,7 +182,7 @@ async function openEvent(id,register=false){
  settings=rest
  previous=data.mail?await rpc('read'):[]
  if(manager&&event.program_mode)paymentRows=await paymentRpc('list')
- const showEntries=event.program_mode?Boolean(manager)&&hasLegacyData(previous,paymentRows):Boolean(data.mail)||guestMode
+ const showEntries=event.program_mode?Boolean(manager)&&hasLegacyData(previous,paymentRows.filter(r=>!r.item_key.startsWith('pi:')&&!r.item_key.startsWith('pt:'))):Boolean(data.mail)||guestMode
  rows=structuredClone(previous)
  $('#content').innerHTML=`<div class="event-back">${btn('back','← Alle stævner','','text-action')}</div>
  <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted" id="event-discipline">${esc(disciplineLabel(event))}</p></div>${statusBadge(event)}</div>
@@ -196,7 +196,8 @@ async function openEvent(id,register=false){
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
  ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details>':''}
  ${manager&&event.program_mode?'<details id="program-admin"><summary>Tilmeldinger</summary><p class="booking-preview-note">Arrangørens gemte tilmeldinger i den nye model. Stævnet er lukket; ingen mails sendes.</p><div data-program-admin-content>Åbn for at hente tilmeldinger.</div></details>':''}
- ${manager&&showEntries?(event.program_mode?'<details class="registration-card"><summary>Tidligere testdata (gammel model)</summary>':'')+'<section id="overview"></section><details id="payment-panel"><summary>'+(event.program_mode?'Tidligere betalingsregistrering (gammel model)':'Betalingsregistrering')+'</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. samlet mixed team. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
+ ${manager?'<details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. komplet hold. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
+ ${manager&&showEntries?(event.program_mode?'<details class="registration-card"><summary>Tidligere testdata (gammel model)</summary>':'')+'<section id="overview"></section>':''}
  <div id="receipt" role="status"></div>
  ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?(event.program_mode?'Tidligere testtilmeldinger (gammel model)':'Tilmeldinger'):guestMode?'Ny tilmelding':'Mine skytter'}</h2>
  ${guestMode?'<p>Ingen konto nødvendig. Du modtager en kvittering på din kontaktmail.</p>':''}
@@ -228,7 +229,7 @@ async function openEvent(id,register=false){
   })
   mountBookingPreview($('#booking-preview'),event,data.classes,data.clubs||[],()=>request('/rest/v1/rpc/pistol_event_program',{action:'list',eid:id,payload:{}},true))
   if(event.program_mode)mountProgramAdmin($('#program-admin'),{clubs:data.clubs||[],api:(action,payload={})=>request('/rest/v1/rpc/pistol_program_admin',{action,eid:id,payload},true),onChanged:async()=>{await load(id);$('#program-admin').open=true}})
-  if(showEntries){if(event.program_mode)drawPayments();else await refreshPayments()}
+  if(event.program_mode)drawPayments();else await refreshPayments()
  }
  if(guestMode)$('#entry-section').scrollIntoView({block:'start'})
 }
@@ -241,7 +242,7 @@ function drawPayments(){
  const t=paymentTotals(paymentRows)
  const items=paymentRows.filter(r=>[r.label,r.club].join(' ').toLowerCase().includes(q))
  const body=items.map(r=>{
-  const label=r.item_key.startsWith('m:')?'Mixed team':'Individuel'
+  const label=r.item_key.startsWith('m:')?'Mixed team':r.item_key.startsWith('pt:')?'Hold':'Individuel'
   const state=r.due===null?'Afmeldt – afklar betaling':r.paid===null?'Ikke betalt':r.paid!==r.due?'Gebyr ændret – afklar':'Betalt'
   const action=r.paid===null?btn('payment-cash','Kontant',r.item_key)+btn('payment-mobilepay','MobilePay',r.item_key):btn('payment-void','Fortryd registrering',r.payment_id,'danger')
   return `<tr><td>${esc(r.label)}<br><small>${esc(r.club)} · ${label}</small></td><td>${r.due??'–'}</td><td>${r.paid??'–'}${r.method?' · '+(r.method==='cash'?'Kontant':'MobilePay'):''}</td><td>${state}</td><td><div class="row">${action}</div></td></tr>`

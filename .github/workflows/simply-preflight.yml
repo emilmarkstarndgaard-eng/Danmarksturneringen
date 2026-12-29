@@ -15,6 +15,7 @@ on:
       - 'portal/**'
       - 'rangliste/**'
       - 'staevner/**'
+      - 'server/receipt_worker.py'
   workflow_dispatch:
     inputs:
       mode:
@@ -47,7 +48,7 @@ jobs:
         if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
         run: node --test tests/*.test.mjs
       - name: Test private mail worker
-        if: inputs.mode == 'mail-worker'
+        if: github.event_name == 'push' || inputs.mode == 'deploy' || inputs.mode == 'mail-worker'
         run: python3 -m unittest discover -s tests -p receipt_worker_test.py
       - name: Prepare and validate public website only
         if: github.event_name == 'push' || inputs.mode == 'validate' || inputs.mode == 'deploy'
@@ -162,10 +163,16 @@ jobs:
             scp -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 -r "$RUNNER_TEMP/simply-site/." pistolkomiteen.dk@ssh.simply.com:public_html/
             echo "Website files uploaded; no remote files deleted."
           fi
-          if [ "$DEPLOY_MODE" = mail-worker ]; then
-          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; command -v python3; python3 --version; test ! -L receipt-private; umask 077; mkdir -p receipt-private; chmod 700 receipt-private; test ! -e receipt-private/receipt_worker.py.new'
-            scp -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 server/receipt_worker.py pistolkomiteen.dk@ssh.simply.com:receipt-private/receipt_worker.py.new
-          ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; cd receipt-private; python3 -c "import ast; ast.parse(open(\"receipt_worker.py.new\").read())"; chmod 600 receipt_worker.py.new; mv receipt_worker.py.new receipt_worker.py; echo "Private mail worker deployed; no configuration or cron enabled"'
+          if [ "$DEPLOY_MODE" = mail-worker ] || [ "$DEPLOY_MODE" = deploy ]; then
+            local_hash="$(sha256sum server/receipt_worker.py | cut -d' ' -f1)"
+            remote_hash="$(ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; test ! -L receipt-private; test ! -L receipt-private/receipt_worker.py; if test -f receipt-private/receipt_worker.py; then sha256sum receipt-private/receipt_worker.py; fi')"
+            if [ "$local_hash" != "${remote_hash%% *}" ]; then
+              ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; command -v python3; python3 --version; test ! -L receipt-private; umask 077; mkdir -p receipt-private; chmod 700 receipt-private; test ! -e receipt-private/receipt_worker.py.new'
+              scp -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 server/receipt_worker.py pistolkomiteen.dk@ssh.simply.com:receipt-private/receipt_worker.py.new
+              ssh -F /dev/null -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes -o VerifyHostKeyDNS=no -o HostKeyAlgorithms=ssh-ed25519 -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UpdateHostKeys=no -o UserKnownHostsFile="$dir/known_hosts" -o ConnectTimeout=15 pistolkomiteen.dk@ssh.simply.com 'set -e; cd receipt-private; python3 -c "import ast; ast.parse(open(\"receipt_worker.py.new\").read())"; chmod 600 receipt_worker.py.new; mv receipt_worker.py.new receipt_worker.py; echo "Private mail worker deployed; no configuration or cron enabled"'
+            else
+              echo "Private mail worker unchanged"
+            fi
           fi
       - name: Verify new hosting without DNS changes
         if: github.event_name == 'workflow_dispatch' && inputs.mode == 'verify'

@@ -26,6 +26,20 @@ class ReceiptTests(unittest.TestCase):
         j=job("cancellation")
         j["snapshot"]["rows"]=[]
         self.assertIn("afmeldt",worker.create_message(j).get_content())
+    def test_program_receipt(self):
+        j=job()
+        j["snapshot"].update({"version":2,
+          "rows":[{"person":"Testskytte","club":"Test","discipline":"10 m luft","category":"Junior","individual":True,"starts_at":"07.02.2027 09:00","ends_at":"07.02.2027 10:00","slot_label":"Morgen"}],
+          "teams":[{"label":"Testhold","discipline":"Mix","size":2,"members":1}],
+          "fees":{"items":[{"label":"Testskytte · 10 m luft","amount":50}],"total":50}})
+        body=worker.create_message(j).get_content()
+        self.assertIn("Samlet pris: 50 kr.",body)
+        self.assertIn("afventer medlemmer",body)
+        self.assertIn("07.02.2027 09:00",body)
+        self.assertNotIn("100 kr.",body)
+        j["kind"]="cancellation"
+        j["snapshot"]["rows"]=[]
+        self.assertIn("afmeldt",worker.create_message(j).get_content())
     def test_header_injection(self):
         j=job()
         j["recipient"]="test@example.invalid\nBcc: other@example.invalid"

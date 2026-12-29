@@ -82,6 +82,21 @@ def create_message(job):
     lines = [label, "", title, f'Dato: {s["day"]}', f'Sted: {s["venue"]}', ""]
     if not rows:
         lines.append("Alle dine tilmeldinger til stævnet er afmeldt.")
+    elif s.get("version") == 2:
+        for row in rows:
+            mode = "Individuel" if row["individual"] else "Hold"
+            lines.append(f'{row["person"]} – {row["club"]} – {row["discipline"]} – {row["category"]} ({mode})')
+            if row.get("starts_at"):
+                slot = row.get("slot_label") or "Skydehold"
+                lines.append(f'  {slot}: {row["starts_at"]} – {row["ends_at"]}')
+        for team in s["teams"]:
+            state = "komplet" if team["members"] == team["size"] else "afventer medlemmer"
+            lines.append(f'Hold: {team["label"]} – {team["discipline"]} ({team["members"]}/{team["size"]}, {state})')
+        lines += ["", "Gebyrer:"]
+        for fee in s["fees"]["items"]:
+            lines.append(f'{fee["label"]}: {fee["amount"]} kr.')
+        lines.append(f'Samlet pris: {s["fees"]["total"]} kr.')
+        lines.append(f'Betaling: {s["payment"]}.')
     else:
         singles = teams = 0
         external = False
