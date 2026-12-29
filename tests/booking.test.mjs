@@ -110,3 +110,14 @@ test('Mixed team uses one team category and charges once with no individual clas
  r.starts[1].category=102
  assert.throws(()=>validateBooking(c,r),/fælles holdklasse/)
 })
+
+test('Admin overview counts persisted registrations and escapes participant information',async()=>{
+ const {adminRegistrationMarkup}=await import('../staevner/booking.mjs')
+ const r=registration();r.shooters[0].person='<Fiktiv>'
+ const html=adminRegistrationMarkup({catalog,contacts:[{email:'test@example.invalid',registration:r,fees:{total:450}}]})
+ assert.match(html,/450 kr\./)
+ assert.match(html,/&lt;Fiktiv&gt;/)
+ assert.match(html,/data-admin-action="edit"/)
+ assert.match(html,/data-admin-action="delete"/)
+ assert.match(adminRegistrationMarkup({catalog,contacts:[]}),/ingen tilmeldinger/)
+})

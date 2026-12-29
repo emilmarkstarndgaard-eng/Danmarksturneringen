@@ -133,11 +133,11 @@ function summaryHtml(catalog,registration){
  <div class="booking-muted">${t.individualCount} individuelle starter · ${t.teamCount} komplette hold${t.incomplete?' · '+t.incomplete+' ufuldstændige hold':''}</div>
  ${t.fees.length?`<details class="booking-price-details"><summary>Se prisfordeling</summary><dl>${t.fees.map(f=>`<div><dt>${esc(f.label)}</dt><dd>${money(f.amount)}</dd></div>`).join('')}</dl></details>`:''}`
 }
-export function bookingMarkup(catalog,registration,{email='',clubs=[],previous=empty(),preview=false}={}){
+export function bookingMarkup(catalog,registration,{email='',clubs=[],previous=empty(),preview=false,fixedEmail=false,admin=false}={}){
  const teamDisciplines=catalog.disciplines.filter(d=>d.team_size)
  return `<form data-booking-form class="booking-layout"><div class="booking-main">
  <section class="booking-section"><h3>Kontaktoplysninger</h3><p class="booking-muted">Kvittering og eventuelle ændringer knyttes til denne e-mail.</p>
- <label>Kontaktmail<input type="email" name="email" maxlength="254" required autocomplete="email" value="${esc(email)}"></label>
+ <label>Kontaktmail<input type="email" name="email" maxlength="254" required autocomplete="email" value="${esc(email)}" ${fixedEmail?'readonly':''}></label>
  <label class="registration-trap" aria-hidden="true">Hjemmeside<input name="website" tabindex="-1" autocomplete="off"></label>
  <datalist id="booking-clubs">${clubs.map(c=>option(c,c)).join('')}</datalist></section>
  <section class="booking-section"><div class="booking-card-heading"><h3>Skytter og discipliner</h3><span class="booking-muted">${registration.shooters.length} skytter</span></div>
@@ -149,13 +149,13 @@ export function bookingMarkup(catalog,registration,{email='',clubs=[],previous=e
  <label>Holdtype<select data-booking-team-type ${teamDisciplines.length===1?'disabled':''}>${teamDisciplines.map(d=>option(d.id,d.label+' · '+d.team_label+' ('+d.team_size+' skytter)')).join('')}</select></label>
  ${btn('add-team','+ Tilføj hold','','booking-add')}</section>`:''}
  </div>
- <aside class="booking-summary" aria-label="Prisoversigt"><div aria-live="polite" data-booking-total>${summaryHtml(catalog,registration)}</div><p class="booking-muted">${esc(catalog.event?.payment||'Betaling på stævnedagen')}</p><div role="alert" data-booking-error></div><button type="submit">${preview?'Kontrollér prøveformular':'Bekræft tilmelding'}</button></aside></form>`
+ <aside class="booking-summary" aria-label="Prisoversigt"><div aria-live="polite" data-booking-total>${summaryHtml(catalog,registration)}</div><p class="booking-muted">${esc(catalog.event?.payment||'Betaling på stævnedagen')}</p><div role="alert" data-booking-error></div><button type="submit">${preview?'Kontrollér prøveformular':admin?'Gem tilmelding':'Bekræft tilmelding'}</button></aside></form>`
 }
-export function mountBooking(container,{catalog,clubs=[],initial=empty(),email='',previous=empty(),preview=false,onSubmit}){
+export function mountBooking(container,{catalog,clubs=[],initial=empty(),email='',previous=empty(),preview=false,fixedEmail=false,admin=false,onSubmit}){
  let registration=structuredClone(initial),contact=email,website='',busy=false
  if(!registration.shooters.length)registration.shooters.push({id:crypto.randomUUID(),person:'',club:''})
  function redraw(){
-  container.innerHTML=bookingMarkup(catalog,registration,{email:contact,clubs,previous,preview})
+  container.innerHTML=bookingMarkup(catalog,registration,{email:contact,clubs,previous,preview,fixedEmail,admin})
   const trap=container.querySelector('[name=website]');if(trap)trap.value=website
  }
  function feedback(message,error=true){
@@ -256,5 +256,54 @@ export function mountBookingPreview(panel,event,classes,clubs,load){
    mountBooking(child,{catalog:{...catalog,classes:catalog.class_catalog??classes,event},clubs,preview:true})
   }catch(err){holder.textContent=err.message}
   finally{busy=false}
+ })
+}
+
+// Real, persisted manager-only draft registrations. The preview remains write-free.
+export function adminRegistrationMarkup(snapshot){
+ const {catalog,contacts}=snapshot
+ const all=contacts.map(c=>c.registration)
+ const totals=[all.reduce((n,r)=>n+r.shooters.length,0),all.reduce((n,r)=>n+r.starts.length,0),all.reduce((n,r)=>n+r.teams.length,0),money(contacts.reduce((n,c)=>n+c.fees.total,0))]
+ return `<div class="grid program-admin-metrics">${['Skytter','Starter','Hold','Forventede gebyrer'].map((l,i)=>`<article><b class="metric">${totals[i]}</b>${l}</article>`).join('')}</div>
+ <div class="row"><button type="button" data-admin-action="new">+ Ny tilmelding</button><button type="button" data-admin-action="refresh">Opdatér</button></div>
+ ${contacts.length?contacts.map((c,i)=>`<article class="program-card"><div class="booking-card-heading"><strong>${esc(c.email)}</strong><strong>${money(c.fees.total)}</strong></div>
+ <div class="scroll"><table><thead><tr><th>Skytte</th><th>Forening</th><th>Disciplin</th><th>Klasse</th><th>Skydetid</th></tr></thead><tbody>${c.registration.starts.map(r=>{
+  const sh=find(c.registration.shooters,r.shooter),d=find(catalog.disciplines,r.discipline),slot=find(catalog.slots,r.slot)
+  return `<tr><td>${esc(sh?.person)}</td><td>${esc(sh?.club)}</td><td>${esc(d?.label)}</td><td>${esc(find(catalog.classes,r.category)?.label)}</td><td>${esc(slot?slotLabel(slot):'Ikke tildelt')}</td></tr>`
+ }).join('')}</tbody></table></div>
+ ${c.registration.teams.length?`<p>Hold: ${c.registration.teams.map(t=>esc(t.label)+' ('+t.members.length+' skytter)').join(' · ')}</p>`:''}
+ <div class="row"><button type="button" data-admin-action="edit" data-index="${i}">Redigér</button><button type="button" data-admin-action="delete" data-index="${i}" class="danger">Slet tilmelding</button></div></article>`).join(''):'<p>Der er endnu ingen tilmeldinger i den nye model.</p>'}`
+}
+export function mountProgramAdmin(panel,{api,clubs=[],onChanged}){
+ if(!panel)return
+ const holder=panel.querySelector('[data-program-admin-content]')
+ let snapshot,busy=false
+ async function refresh(){
+  if(busy)return
+  busy=true;holder.textContent='Henter tilmeldinger …'
+  try{snapshot=await api('list');holder.innerHTML=adminRegistrationMarkup(snapshot)}
+  catch(err){holder.textContent=err.message}
+  finally{busy=false}
+ }
+ panel.addEventListener('toggle',()=>{if(panel.open)refresh()})
+ holder.addEventListener('click',async e=>{
+  const button=e.target.closest?.('[data-admin-action]');if(!button||busy)return
+  const action=button.dataset.adminAction
+  if(action==='refresh'||action==='cancel'){await refresh();return}
+  if(!snapshot)return
+  const selected=snapshot.contacts[Number(button.dataset.index)]
+  if(action==='delete'&&selected){
+   if(!confirm('Slet hele tilmeldingen med '+selected.registration.shooters.length+' skytter? Ingen mail sendes.'))return
+   busy=true;holder.inert=true
+   try{await api('save',bookingPayload(snapshot.catalog,empty(),{email:selected.email,previous:selected.registration}));await onChanged()}
+   catch(err){holder.insertAdjacentHTML('afterbegin','<p class="notice">'+esc(err.message)+'</p>')}
+   finally{busy=false;holder.inert=false}
+   return
+  }
+  if(action!=='new'&&action!=='edit')return
+  if(action==='edit'&&!selected)return
+  const initial=selected?.registration??empty()
+  holder.innerHTML='<div class="row"><h3>'+ (selected?'Redigér tilmelding':'Ny tilmelding')+'</h3><button type="button" data-admin-action="cancel">Tilbage til oversigt</button></div><div data-admin-form></div>'
+  mountBooking(holder.querySelector('[data-admin-form]'),{catalog:snapshot.catalog,clubs,initial,previous:initial,email:selected?.email??'',fixedEmail:!!selected,admin:true,onSubmit:async payload=>{await api('save',payload);await onChanged()}})
  })
 }
