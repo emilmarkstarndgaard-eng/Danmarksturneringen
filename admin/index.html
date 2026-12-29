@@ -1,8 +1,8 @@
 <!doctype html><html lang="da"><base href="/"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Danmarksturneringen · Administration</title>
 <style id="pdfLayout">
-*{box-sizing:border-box}body{margin:0;color:#142d40;background:#f0f4f6;font:16px/1.45 system-ui}header{background:#102e42;color:white;padding:22px max(4%,(100% - 1220px)/2);border-bottom:5px solid #21b698}header b{letter-spacing:.13em;font-size:13px}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}main{max-width:1260px;padding:18px;margin:auto}section,dialog{border:none;background:white;border-radius:12px;padding:18px;overflow:auto;margin:15px 0}dialog{margin:auto;max-width:min(550px,96%)}dialog::backdrop{background:#102e4290}button,input,select,a{font:inherit;padding:9px 13px;border:1px solid #b8cbd1;border-radius:7px;background:white;color:#183748;margin:3px;max-width:100%}button,a{cursor:pointer;display:inline-block;text-decoration:none;font-weight:600}button:hover,.on{background:#086c62;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid #dee7ea;text-align:left}th{background:#e8f2f3}td:last-child{font-weight:bold}h2{font-size:20px;margin:6px 0 12px}small{display:block;color:#456174}#msg{color:#953d12;font-weight:bold}#stamp{color:#8ef0d2}#ser input{width:70px;padding:6px}label{display:inline-block}summary{cursor:pointer}nav{margin:8px 0}#banner{font-weight:bold;color:#963800}tr{break-inside:avoid}h2{break-after:avoid}
+*{box-sizing:border-box}body{margin:0;color:var(--pk-text);background:var(--pk-background);font:16px/1.45 system-ui}header{background:var(--pk-navy);color:white;padding:22px max(4%,(100% - 1220px)/2);border-bottom:5px solid var(--pk-accent)}header b{letter-spacing:.13em;font-size:13px}h1{font-size:clamp(23px,4vw,36px);margin:7px 0}main{max-width:var(--pk-content-width);padding:18px;margin:auto}section,dialog{border:1px solid var(--pk-border);background:white;border-radius:12px;padding:18px;overflow:auto;margin:15px 0}dialog{margin:auto;max-width:min(550px,96%)}dialog::backdrop{background:#102e4290}button,input,select,a{font:inherit;padding:9px 13px;border:1px solid var(--pk-field);border-radius:7px;background:white;color:var(--pk-text);margin:3px;max-width:100%}button,a{cursor:pointer;display:inline-block;text-decoration:none;font-weight:600}button:hover,.on{background:var(--pk-teal);color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}td,th{padding:10px 8px;border-bottom:1px solid var(--pk-border);text-align:left}th{background:var(--pk-soft)}td:last-child{font-weight:bold}h2{font-size:20px;margin:6px 0 12px}small{display:block;color:var(--pk-muted)}#msg{color:#953d12;font-weight:bold}#stamp{color:#8ef0d2}#ser input{width:70px;padding:6px}label{display:inline-block}summary{cursor:pointer}nav{margin:8px 0}#banner{font-weight:bold;color:#963800}tr{break-inside:avoid}h2{break-after:avoid}
 @media print{body,header{background:white;color:black}nav,button,a,input,select,dialog,#msg,.hideprint{display:none!important}main,section,header{padding:0;overflow:visible}#stamp{color:#222}td,th{padding:3px;font-size:10pt}thead{display:table-header-group}h1{font-size:18pt}#banner{color:black}section{border-radius:0}}
-input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-align:middle}input.entry:disabled{cursor:default}#savedFlag{font-weight:600;color:#086c62}td:has(.entry){text-align:center}
+input.entry{width:21px;height:21px;cursor:pointer;accent-color:var(--pk-teal);vertical-align:middle}input.entry:disabled{cursor:default}#savedFlag{font-weight:600;color:var(--pk-teal)}td:has(.entry){text-align:center}
   #pdfArk { display:none; }
   #pdfValg { max-width:min(36rem, 94vw); border:1px solid #aeb9ca; border-radius:12px; }
   #pdfValg label { display:block; margin-block:10px; }
@@ -55,27 +55,29 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
     #pdfArk .individuelt :is(th,td):nth-child(2), #pdfArk .individuelt :is(th,td):nth-child(3) { text-align:left; }
     #pdfArk thead { display:table-header-group; }
 .admin-head {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.admin-head a {background:transparent;color:white;border-color:#7893a3}
-.admin-head a:hover {background:#22495e}
-.admin-login {max-width:460px;margin:32px auto;padding:24px}
+.admin-head a {background:transparent;color:white;border-color:var(--pk-header-border)}
+.admin-head a:hover {background:var(--pk-header-hover)}
+.admin-login {max-width:430px;margin:26px auto;padding:24px}
 .admin-login label {display:block;margin:12px 0}
 .admin-login input {display:block;width:100%;margin:4px 0}
 .admin-login details {margin-top:20px}
-.admin-workspace {margin:0 0 16px;padding:18px;border:1px solid #d5e0e6;overflow:visible}
+.admin-login #auth button[value=signup]{background:white;color:var(--pk-text);border-color:var(--pk-field)}
+.admin-login #auth button[value=signup]:hover{background:var(--pk-soft);color:var(--pk-teal)}
+.admin-workspace {margin:0 0 16px;padding:18px;border:1px solid var(--pk-border);overflow:visible}
 .admin-top,.admin-actions,.admin-filter,.admin-scope {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .admin-top {justify-content:space-between}
 .admin-scope label {display:grid;gap:2px;font-size:.85rem;font-weight:600}
 .admin-scope button {align-self:end}
-.admin-actions {margin-top:12px;border-top:1px solid #dce5eb;padding-top:12px}
+.admin-actions {margin-top:12px;border-top:1px solid var(--pk-border);padding-top:12px}
 .admin-status {border-radius:20px;background:#edf2f6;padding:5px 12px;font-weight:700}
 .admin-status.is-public {background:#def4eb;color:#12654d}
 .admin-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px;margin:14px 0 0}
-.admin-metrics button {display:block;text-align:left;background:#f4f8fa;margin:0}
+.admin-metrics button {display:block;text-align:left;background:var(--pk-subtle);margin:0}
 .admin-metrics button:hover {background:#e4f2ee;color:#15374a}
 .admin-metrics strong {display:block;font-size:1.2rem}
 .admin-help {margin-top:12px}
 .admin-help li + li {margin-top:5px}
-.admin-filter {background:white;border:1px solid #d5e0e6;border-radius:10px;padding:8px;margin:12px 0}
+.admin-filter {background:white;border:1px solid var(--pk-border);border-radius:10px;padding:8px;margin:12px 0}
 .admin-filter label {margin-left:auto}
 .admin-filter input {max-width:100%;margin:0}
 .admin-empty {padding:20px}
@@ -94,20 +96,21 @@ input.entry{width:21px;height:21px;cursor:pointer;accent-color:#086c62;vertical-
   #accessForm label {display:block}
   #accessForm input {width:min(100%,360px);margin-left:0}
   #accessList {list-style:none;padding:0}
-  #accessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
+  #accessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--pk-border);padding:8px 0;overflow-wrap:anywhere}
   #clubAccessDialog {width:min(580px,94vw)}
   #clubAccessForm label {display:block;margin:10px 0}
   #clubAccessForm :is(input,select) {display:block;width:100%;margin-left:0}
   #clubAccessForm [hidden] {display:none}
   #clubAccessList {list-style:none;padding:0}
-  #clubAccessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid #d5e0e6;padding:8px 0;overflow-wrap:anywhere}
+  #clubAccessList li {display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--pk-border);padding:8px 0;overflow-wrap:anywhere}
   #nameReview {width:min(620px,94vw)}
-  #nameReview article {border-top:1px solid #d5e0e6;padding:10px 0;overflow-wrap:anywhere}
+  #nameReview article {border-top:1px solid var(--pk-border);padding:10px 0;overflow-wrap:anywhere}
   #directNameDialog {width:min(500px,94vw)}
   #directNameForm label {display:block}
   #directNameForm input {display:block;width:100%;margin:6px 0}
 </style>
-<header class="admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></header>
+<link rel="stylesheet" href="/portal/theme.css">
+<header><div class="header-inner admin-head"><div><b>DANMARKSTURNERINGEN / 2026–27</b><h1>Turneringsadministration</h1><div id="stamp"></div></div><a class="hideprint" href="./">Se offentlige resultater</a></div></header>
 <main><div id="msg" role="alert"></div><div id="panel" class="hideprint"></div><div id="banner"></div><nav id="nav"></nav><div id="body"></div></main>
 <dialog id="pdfValg">
 <form method="dialog">

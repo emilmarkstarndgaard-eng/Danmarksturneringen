@@ -7,14 +7,14 @@
 <meta name="robots" content="noindex">
 <title>Danmarksturneringen – resultatindberetning</title>
 <style>
-  :root { --navy:#102e42; --teal:#086c62; --accent:#21b698; --tekst:#142d40; --kant:#b8cbd1; --gron:#1e7b34; --rod:#b3261e; --gul:#8a6100; --graa:#e8f2f3; }
+  :root { --navy:var(--pk-navy); --teal:var(--pk-teal); --accent:var(--pk-accent); --tekst:var(--pk-text); --kant:var(--pk-field); --gron:#1e7b34; --rod:var(--pk-danger); --gul:#8a6100; --graa:var(--pk-soft); }
   * { box-sizing:border-box; }
-  body { margin:0; font:16px/1.45 system-ui,sans-serif; color:var(--tekst); background:#f0f4f6; }
+  body { margin:0; font:16px/1.45 system-ui,sans-serif; color:var(--tekst); background:var(--pk-background); }
   header { background:var(--navy); color:#fff; padding:22px 18px; border-bottom:5px solid var(--accent); }
   header h1 { margin:0; font-size:clamp(23px,4vw,36px); }
   header p { margin:4px 0 0; opacity:.85; font-size:.95rem; }
-  main { max-width:1260px; margin:0 auto; padding:18px; }
-  .kort { background:#fff; border:1px solid #d5e0e6; border-radius:12px; padding:18px; margin-bottom:16px; overflow-x:auto; }
+  main { max-width:var(--pk-content-width); margin:0 auto; padding:18px; }
+  .kort { background:#fff; border:1px solid var(--pk-border); border-radius:12px; padding:18px; margin-bottom:16px; overflow-x:auto; }
   .raekke { display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
   label.felt { font-weight:600; }
   select, input[type=number] { font:inherit; color:inherit; padding:6px 8px; border:1px solid var(--kant); border-radius:7px; background:#fff; }
@@ -25,7 +25,7 @@
   input:disabled { background:#eee; color:#666; }
   input.fejl { border-color:var(--rod); background:#fdecea; }
   table { border-collapse:collapse; width:100%; font-size:15px; font-variant-numeric:tabular-nums; }
-  th, td { padding:10px 8px; border-bottom:1px solid #dee7ea; text-align:left; vertical-align:middle; }
+  th, td { padding:10px 8px; border-bottom:1px solid var(--pk-border); text-align:left; vertical-align:middle; }
   th { background:var(--graa); font-size:inherit; }
   td.tal, th.tal { text-align:right; }
   .total { font-weight:700; min-width:3.5em; display:inline-block; text-align:right; }
@@ -40,25 +40,25 @@
   button:not(:disabled):hover { background:var(--teal); color:#fff; }
   :is(button,input,select,summary,a):focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
   .primaer { background:var(--teal); color:#fff; border-color:var(--teal); }
-  .primaer:not(:disabled):hover { background:#06594f; }
+  .primaer:not(:disabled):hover { background:var(--pk-teal-hover); }
   .sekundaer { background:#fff; color:var(--tekst); }
   button:disabled { opacity:.5; cursor:default; }
   .besked { padding:12px; border-radius:6px; margin-bottom:16px; }
   .ok { background:#dff6dd; color:#0f4d1f; }
   .err { background:#fdecea; color:#7a1712; }
-  .info { background:#e8f0fb; color:#1f3864; }
+  .info { background:#e8f0fb; color:var(--pk-navy); }
   .opsum { display:flex; gap:24px; flex-wrap:wrap; font-size:.95rem; }
   .opsum b { font-size:1.2rem; }
   .skjult { display:none; }
   .hold-titel { display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
   .hold-titel h2 { margin:0; font-size:1.25rem; color:var(--tekst); }
-  .hold-titel span { font-size:.9rem; color:#456174; }
+  .hold-titel span { font-size:.9rem; color:var(--pk-muted); }
   details > summary { cursor:pointer; font-weight:700; color:var(--navy); font-size:1.1rem; }
   .soeg { padding:6px; font-size:1rem; border:1px solid var(--kant); border-radius:7px; margin:8px 0; width:100%; max-width:320px; }
   @media (max-width:700px) { input[type=number] { width:3.4em; } th, td { padding:4px 3px; } }
   header .header-inner { max-width:1224px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap; }
-  header a { display:inline-block; color:#fff; border-color:#7893a3; text-decoration:none; }
-  header a:hover { background:#22495e; }
+  header a { display:inline-block; color:#fff; border-color:var(--pk-header-border); text-decoration:none; }
+  header a:hover { background:var(--pk-header-hover); }
   header :is(a,button):focus-visible { outline-color:var(--accent); }
   #login { max-width:430px;margin:26px auto;padding:24px; }
   #login h2 { margin-top:0; }
@@ -66,14 +66,15 @@
   #login input { display:block;width:100%;margin-top:4px;padding:9px;border:1px solid var(--kant);border-radius:7px;font:inherit; }
   .signup-link { margin:18px 0 0; }
   .signup-link a { color:var(--teal);font-weight:700; }
-  .intro { color:#456174;line-height:1.55; }
+  .intro { color:var(--pk-muted);line-height:1.55; }
   #logout { margin-left:8px; }
-  #nameDialog {width:min(480px,94vw);border:1px solid #dbe4ed;border-radius:12px;padding:22px}
+  #nameDialog {width:min(480px,94vw);border:1px solid var(--pk-border);border-radius:12px;padding:22px}
   #nameDialog label {display:block;margin:12px 0}
   #nameDialog :is(input,textarea) {display:block;width:100%;margin-top:5px;padding:8px;font:inherit}
   #nameDialog::backdrop {background:#102e4290}
   .name-link {padding:3px 8px;margin-top:3px;background:#fff;color:var(--tekst);font-size:.8rem}
 </style>
+<link rel="stylesheet" href="/portal/theme.css">
 </head>
 <body>
 <header>

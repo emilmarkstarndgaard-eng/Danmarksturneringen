@@ -1,0 +1,85 @@
+/* Shared visual design for all Pistolkomitéen web pages.
+   Keep the existing print/PDF report styles independent from the screen theme. */
+:root {
+  --pk-navy:#102e42;
+  --pk-text:#142d40;
+  --pk-teal:#086c62;
+  --pk-teal-hover:#06594f;
+  --pk-accent:#21b698;
+  --pk-background:#f0f4f6;
+  --pk-surface:#fff;
+  --pk-soft:#e8f2f3;
+  --pk-subtle:#f5f9f9;
+  --pk-border:#d5e0e6;
+  --pk-field:#b8cbd1;
+  --pk-muted:#456174;
+  --pk-header-border:#7893a3;
+  --pk-header-hover:#22495e;
+  --pk-danger:#b3261e;
+  --pk-card-radius:12px;
+  --pk-control-radius:7px;
+  --pk-content-width:1260px;
+}
+@media screen {
+  body { margin:0; color:var(--pk-text); background:var(--pk-background); font:16px/1.45 system-ui,sans-serif; }
+  body > header {
+    background:var(--pk-navy); color:#fff; padding:22px 18px;
+    border-bottom:5px solid var(--pk-accent);
+  }
+  body > header .header-inner {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    flex-wrap:wrap; max-width:1224px; margin:auto;
+  }
+  body > header h1 { margin:0; color:#fff; font-size:clamp(23px,4vw,36px); line-height:1.2; letter-spacing:normal; }
+  body > header p { margin:4px 0 0; color:#fff; opacity:.85; font-size:.95rem; }
+  body > header :is(a,.nav-button) {
+    display:inline-flex; align-items:center; justify-content:center;
+    padding:9px 13px; border:1px solid var(--pk-header-border);
+    border-radius:var(--pk-control-radius); color:#fff; background:transparent;
+    text-decoration:none; font:600 1rem/1.45 system-ui,sans-serif; box-shadow:none; transform:none;
+  }
+  body > header :is(a,.nav-button):hover { background:var(--pk-header-hover); color:#fff; transform:none; }
+  body > header :is(a,button):focus-visible { outline:2px solid var(--pk-accent); outline-offset:2px; }
+  body > main :is(.kort,.card,.event-card,.event-hero,.registration-card,.auth-compact,.events-empty,.admin-workspace) {
+    background:var(--pk-surface); border:1px solid var(--pk-border); border-radius:var(--pk-card-radius); box-shadow:none;
+  }
+  body > main :is(input,select,textarea), body > dialog :is(input,select,textarea) {
+    font-family:inherit; border-color:var(--pk-field); border-radius:var(--pk-control-radius);
+  }
+  body > main input[type=checkbox],body > dialog input[type=checkbox] { accent-color:var(--pk-teal); }
+  body > main :is(button,.primary,.primaer),body > dialog button { border-radius:var(--pk-control-radius); }
+  body > main :is(button[type=submit],.primary,.primaer,.on,.valgt),body > dialog button.on {
+    background:var(--pk-teal); color:#fff; border-color:var(--pk-teal);
+  }
+  body > main :is(button[type=submit],.primary,.primaer,.on,.valgt):not(:disabled):hover,body > dialog button.on:not(:disabled):hover {
+    background:var(--pk-teal-hover); color:#fff;
+  }
+  body > main :is(button,input,select,textarea,summary,a):focus-visible,
+  body > dialog :is(button,input,select,textarea,summary,a):focus-visible {
+    outline:2px solid var(--pk-teal); outline-offset:2px;
+  }
+  body > main button:disabled,body > dialog button:disabled { opacity:.5; cursor:default; }
+  body > main th { background:var(--pk-soft); color:var(--pk-navy); }
+  body > main :is(td,th) { border-bottom-color:var(--pk-border); }
+  body > main :is(.intro,.event-muted,.booking-muted,.muted,.lille) { color:var(--pk-muted); }
+  body > main :is(.text-action,.auth-text-button) { color:var(--pk-teal); background:transparent; }
+  body > main :is(.text-action,.auth-text-button):hover { color:var(--pk-teal-hover); background:transparent; }
+  body > main .admin-tabs button[aria-pressed=true] {
+    background:var(--pk-teal); color:#fff; border-color:var(--pk-teal);
+  }
+  @media(max-width:640px) {
+    body > header { padding:18px 14px; }
+    body > header .header-inner > nav { display:flex; flex-wrap:wrap; gap:6px; margin:0; }
+    body > header :is(a,.nav-button) { width:auto; font-size:.88rem; padding:8px 11px; }
+  }
+}
+/* The same navigation on content pages, login pages and administration. */
+#pistol-nav {display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--pk-surface);padding:10px 4%;border-bottom:1px solid var(--pk-border)}
+#pistol-nav a {display:flex;align-items:center;color:var(--pk-navy);font:600 14px system-ui,sans-serif;text-decoration:none;padding:10px;border:0;border-radius:var(--pk-control-radius);margin:0;background:transparent;box-shadow:none}
+#pistol-nav a:first-child{margin-right:auto}
+#pistol-nav a:hover,#pistol-nav a[aria-current]{background:var(--pk-soft);color:var(--pk-teal-hover)}
+#pistol-nav a:focus-visible{outline:2px solid var(--pk-teal);outline-offset:2px}
+#pistol-nav span{width:109px;height:25px;overflow:hidden;margin-right:10px}
+#pistol-nav img{display:block;width:133px;max-width:none;margin:-53px 0 0 -12px}
+@media(max-width:620px){#pistol-nav{gap:0;padding:6px}#pistol-nav a{font-size:13px;padding:8px}#pistol-nav a:first-child{width:100%;margin-right:0}}
+@media print{#pistol-nav{display:none!important}}

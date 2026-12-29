@@ -124,7 +124,7 @@ async function load(id){
  accountView()
  if(id&&data.events.some(e=>e.id===id))return openEvent(id)
  event=undefined;guestMode=false
- $('#content').innerHTML=`<div class="event-page-heading"><h1>Stævner</h1><p>Find et stævne, se programmet og tilmeld dine skytter.</p></div><div class="event-list">${data.events.map(card).join('')||'<div class="events-empty">Der er ingen offentliggjorte stævner i øjeblikket.</div>'}</div>`
+ $('#content').innerHTML=`<div class="event-list">${data.events.map(card).join('')||'<div class="events-empty">Der er ingen offentliggjorte stævner i øjeblikket.</div>'}</div>`
 }
 function table(headers,lines){
  return `<div class="scroll"><table><thead><tr>${headers.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${lines.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
@@ -197,7 +197,7 @@ async function openEvent(id,register=false){
  const showEntries=event.program_mode?Boolean(manager)&&hasLegacyData(previous,paymentRows.filter(r=>!r.item_key.startsWith('pi:')&&!r.item_key.startsWith('pt:'))):Boolean(data.mail)||guestMode
  rows=structuredClone(previous)
  $('#content').innerHTML=`<div class="event-back">${btn('back','← Alle stævner','','text-action')}</div>
- <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted" id="event-discipline">${esc(disciplineLabel(event))}</p></div>${statusBadge(event)}</div>
+ <section class="event-hero"><div class="event-card-top"><div><h2 class="event-title">${esc(event.title)}</h2><p class="event-muted" id="event-discipline">${esc(disciplineLabel(event))}</p></div>${statusBadge(event)}</div>
  ${eventMeta(event)}<div id="event-price-summary">${prices(event)}</div>
  <div class="event-card-actions">
  ${!showEntries&&!programGuest&&!programParticipant&&accepting?btn('register','Tilmeld skytter',event.id,'primary'):''}
