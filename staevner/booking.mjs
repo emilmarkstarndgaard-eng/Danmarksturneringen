@@ -151,7 +151,7 @@ export function bookingMarkup(catalog,registration,{email='',clubs=[],previous=e
  </div>
  <aside class="booking-summary" aria-label="Prisoversigt"><div aria-live="polite" data-booking-total>${summaryHtml(catalog,registration)}</div><p class="booking-muted">${esc(catalog.event?.payment||'Betaling på stævnedagen')}</p><div role="alert" data-booking-error></div><button type="submit">${preview?'Kontrollér prøveformular':admin?'Gem tilmelding':'Bekræft tilmelding'}</button></aside></form>`
 }
-export function mountBooking(container,{catalog,clubs=[],initial=empty(),email='',previous=empty(),preview=false,fixedEmail=false,admin=false,onSubmit}){
+export function mountBooking(container,{catalog,clubs=[],initial=empty(),email='',previous=empty(),preview=false,fixedEmail=false,admin=false,allowEmpty=false,onSubmit}){
  let registration=structuredClone(initial),contact=email,website='',busy=false
  if(!registration.shooters.length)registration.shooters.push({id:crypto.randomUUID(),person:'',club:''})
  function redraw(){
@@ -230,10 +230,11 @@ export function mountBooking(container,{catalog,clubs=[],initial=empty(),email='
   e.preventDefault();e.stopPropagation()
   if(busy)return
   try{
-   const total=validateBooking(catalog,registration,{previous})
+   const total=validateBooking(catalog,registration,{previous,allowEmpty})
    if(website)throw Error('Tilmelding kunne ikke gemmes.')
    if(preview){feedback('Prøveformularen er korrekt udfyldt. Beregnet pris: '+money(total.total)+'. Ingen tilmelding eller mail er oprettet.',false);return}
    if(!onSubmit)throw Error('Tilmeldingen er ikke aktiv.')
+   if(allowEmpty&&previous.shooters.length&&!registration.shooters.length&&!confirm('Afmeld alle skytter på denne tilmelding?'))return
    busy=true;container.inert=true
    await onSubmit(bookingPayload(catalog,registration,{email:contact,website,previous}))
   }catch(err){feedback(err.message)}
@@ -306,4 +307,15 @@ export function mountProgramAdmin(panel,{api,clubs=[],onChanged}){
   holder.innerHTML='<div class="row"><h3>'+ (selected?'Redigér tilmelding':'Ny tilmelding')+'</h3><button type="button" data-admin-action="cancel">Tilbage til oversigt</button></div><div data-admin-form></div>'
   mountBooking(holder.querySelector('[data-admin-form]'),{catalog:snapshot.catalog,clubs,initial,previous:initial,email:selected?.email??'',fixedEmail:!!selected,admin:true,onSubmit:async payload=>{await api('save',payload);await onChanged()}})
  })
+}
+
+// The participant sees only their own verified contact registration.
+export function participantRegistrationMarkup(catalog,registration,fees){
+ if(!registration.shooters.length)return '<p>Der er ingen tilmeldinger knyttet til din e-mailadresse.</p>'
+ return `<div class="scroll"><table><thead><tr><th>Skytte</th><th>Forening</th><th>Disciplin</th><th>Klasse</th><th>Skydetid</th></tr></thead><tbody>${registration.starts.map(r=>{
+  const sh=find(registration.shooters,r.shooter),d=find(catalog.disciplines,r.discipline),slot=find(catalog.slots,r.slot)
+  return `<tr><td>${esc(sh?.person)}</td><td>${esc(sh?.club)}</td><td>${esc(d?.label)}</td><td>${esc(find(catalog.classes,r.category)?.label)}</td><td>${esc(slot?slotLabel(slot):'Ikke tildelt')}</td></tr>`
+ }).join('')}</tbody></table></div>
+ ${registration.teams.length?`<p>Hold: ${registration.teams.map(t=>esc(t.label)+' ('+t.members.length+' skytter)').join(' · ')}</p>`:''}
+ <p><strong>Samlet pris: ${money(fees.total)}</strong> · ${esc(catalog.event.payment)}</p>`
 }

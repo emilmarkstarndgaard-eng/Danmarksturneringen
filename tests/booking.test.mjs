@@ -121,3 +121,13 @@ test('Admin overview counts persisted registrations and escapes participant info
  assert.match(html,/data-admin-action="delete"/)
  assert.match(adminRegistrationMarkup({catalog,contacts:[]}),/ingen tilmeldinger/)
 })
+
+test('Participant overview shows only own registration without admin actions',async()=>{
+ const {participantRegistrationMarkup,bookingMarkup}=await import('../staevner/booking.mjs')
+ const r=registration();r.shooters[0].person='<Fiktiv>'
+ const html=participantRegistrationMarkup(catalog,r,{total:450})
+ assert.match(html,/&lt;Fiktiv&gt;/)
+ assert.match(html,/Samlet pris: 450 kr\./)
+ assert.doesNotMatch(html,/data-admin-action/)
+ assert.match(bookingMarkup(catalog,r,{email:'test@example.invalid',fixedEmail:true}),/name="email"[^>]*readonly/)
+})

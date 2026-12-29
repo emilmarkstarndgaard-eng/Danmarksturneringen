@@ -1,6 +1,6 @@
 import {totals,pair,csvCell,paymentTotals} from './model.mjs'
 import {mountProgram} from './program.mjs'
-import {mountBookingPreview,mountProgramAdmin} from './booking.mjs'
+import {mountBookingPreview,mountProgramAdmin,mountBooking,participantRegistrationMarkup} from './booking.mjs'
 const {SUPABASE_KEY:key,SUPABASE_URL:url}=window['DKT_CONFIG']
 const $=s=>document.querySelector(s)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -170,7 +170,7 @@ export function setup(e){
  <h4>Kapacitet (kun arrangør)</h4><div class="grid">${[
  ['lanes','Fysiske baner'],['active','Aktive baner']
  ].map(([k,l])=>field(k,l,e[k],'number','min="1"')).join('')}</div></div>
- <div class="row">${e.program_mode?'<p class="event-muted">Offentlig tilmelding er låst, indtil det nye tilmeldingsflow er klar.</p>':check('published','Offentliggør stævne',e.published)+check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
+ <div class="row">${e.program_mode&&!e.program_live?'<p class="event-muted">Offentlig tilmelding er låst, indtil det nye tilmeldingsflow er godkendt.</p>':check('published','Offentliggør stævne',e.published)+check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
 export const hasLegacyData=(entries,payments)=>entries.length>0||payments.length>0
 async function openEvent(id,register=false){
@@ -178,9 +178,12 @@ async function openEvent(id,register=false){
  event=data.events.find(e=>e.id===id)
  if(!event)return load()
  const {manager,accepting,program_disciplines,...rest}=event
- guestMode=!data.mail&&register&&accepting
+ const programPublic=event.program_mode&&event.program_live&&event.published&&!manager
+ const programGuest=programPublic&&!data.mail&&register&&accepting
+ const programParticipant=programPublic&&Boolean(data.mail)
+ guestMode=!event.program_mode&&!data.mail&&register&&accepting
  settings=rest
- previous=data.mail?await rpc('read'):[]
+ previous=data.mail&&(!event.program_mode||manager)?await rpc('read'):[]
  if(manager&&event.program_mode)paymentRows=await paymentRpc('list')
  const showEntries=event.program_mode?Boolean(manager)&&hasLegacyData(previous,paymentRows.filter(r=>!r.item_key.startsWith('pi:')&&!r.item_key.startsWith('pt:'))):Boolean(data.mail)||guestMode
  rows=structuredClone(previous)
@@ -188,17 +191,19 @@ async function openEvent(id,register=false){
  <section class="event-hero"><div class="event-card-top"><div><h1>${esc(event.title)}</h1><p class="event-muted" id="event-discipline">${esc(disciplineLabel(event))}</p></div>${statusBadge(event)}</div>
  ${eventMeta(event)}<div id="event-price-summary">${prices(event)}</div>
  <div class="event-card-actions">
- ${!showEntries&&accepting?btn('register','Tilmeld skytter',event.id,'primary'):''}
+ ${!showEntries&&!programGuest&&!programParticipant&&accepting?btn('register','Tilmeld skytter',event.id,'primary'):''}
  ${!data.mail?btn('auth-change','Ændr tilmelding',event.id,'text-action'):''}
  </div></section>
  <div id="event-fact-summary">${eventFacts(event)}</div>
  ${manager?`<div class="event-facts-edit">${btn('edit-facts','Redigér oplysninger','','text-action')}</div>`:''}
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
  ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details>':''}
- ${manager&&event.program_mode?'<details id="program-admin"><summary>Tilmeldinger</summary><p class="booking-preview-note">Arrangørens gemte tilmeldinger i den nye model. Stævnet er lukket; ingen mails sendes.</p><div data-program-admin-content>Åbn for at hente tilmeldinger.</div></details>':''}
+ ${manager&&event.program_mode?'<details id="program-admin"><summary>Tilmeldinger</summary><p class="booking-preview-note">Arrangørens gemte tilmeldinger i den nye model. Kvitteringsmail sendes kun for offentliggjorte stævner.</p><div data-program-admin-content>Åbn for at hente tilmeldinger.</div></details>':''}
  ${manager?'<details id="payment-panel"><summary>Betalingsregistrering</summary><p>Registrér kun modtaget betaling. Der er ét gebyr pr. individuel start og ét pr. komplet hold. Oversigten anvender gemte tilmeldinger.</p><div class="row"><label>Søg<input type="search" id="payment-search" placeholder="Navn eller forening"></label>'+btn('payment-refresh','Opdatér')+'</div><div id="payments">Henter betalinger …</div></details>':''}
  ${manager&&showEntries?(event.program_mode?'<details class="registration-card"><summary>Tidligere testdata (gammel model)</summary>':'')+'<section id="overview"></section>':''}
  <div id="receipt" role="status"></div>
+ ${programGuest||programParticipant?'<section id="program-participant" class="registration-card"><h2>'+(programGuest?'Ny tilmelding':'Mine tilmeldinger')+'</h2><div data-participant-registration>Henter tilmelding …</div></section>':''}
+
  ${showEntries?`<section id="entry-section" class="registration-card"><h2>${manager?(event.program_mode?'Tidligere testtilmeldinger (gammel model)':'Tilmeldinger'):guestMode?'Ny tilmelding':'Mine skytter'}</h2>
  ${guestMode?'<p>Ingen konto nødvendig. Du modtager en kvittering på din kontaktmail.</p>':''}
  <p>${event.program_mode?'Disse tilmeldinger er fra den tidligere model og indgår ikke i den nye programkladde.':'Tilføj begge skytter for et komplet hold, og vælg derefter makker. En skytte uden makker betaler først holdgebyr, når holdet er samlet.'}</p>
@@ -230,6 +235,31 @@ async function openEvent(id,register=false){
   mountBookingPreview($('#booking-preview'),event,data.classes,data.clubs||[],()=>request('/rest/v1/rpc/pistol_event_program',{action:'list',eid:id,payload:{}},true))
   if(event.program_mode)mountProgramAdmin($('#program-admin'),{clubs:data.clubs||[],api:(action,payload={})=>request('/rest/v1/rpc/pistol_program_admin',{action,eid:id,payload},true),onChanged:async()=>{await load(id);$('#program-admin').open=true}})
   if(event.program_mode)drawPayments();else await refreshPayments()
+ }
+ if(programGuest||programParticipant){
+  const api=(action,payload={})=>request('/rest/v1/rpc/pistol_program_registration',{action,eid:id,payload},true)
+  const holder=$('[data-participant-registration]')
+  const catalog=await api('catalog')
+  const own=programParticipant?await api('read'):null
+  if(!catalog.accepting){
+   holder.innerHTML=(own?participantRegistrationMarkup(catalog,own.registration,own.fees):'')+'<p>Tilmelding og ændringer er lukket.</p>'
+  }else{
+   mountBooking(holder,{catalog,clubs:data.clubs||[],initial:own?.registration,previous:own?.registration,
+    email:programParticipant?data.mail:loginEmail,fixedEmail:programParticipant,admin:programParticipant,allowEmpty:programParticipant,
+    onSubmit:async payload=>{
+     const result=await api(programParticipant?'save':'register',payload)
+     if(programGuest){
+      loginEmail=payload.email
+      const summary=participantRegistrationMarkup(catalog,result.registration,result.fees)
+      holder.innerHTML='<section class="receipt-success"><h2>Tilmeldingen er modtaget</h2><p>En kvittering sendes til '+esc(payload.email)+'.</p>'+summary+btn('auth-change','Ændr tilmelding',id,'text-action')+'</section>'
+     }else{
+      await load(id)
+      $('#receipt').innerHTML='<section class="receipt-success"><h2>Ændringer er gemt</h2><p>En kvittering sendes, hvis din tilmelding er ændret.</p></section>'
+      $('#receipt').scrollIntoView()
+     }
+    }})
+  }
+  if(programGuest)$('#program-participant').scrollIntoView({block:'start'})
  }
  if(guestMode)$('#entry-section').scrollIntoView({block:'start'})
 }
