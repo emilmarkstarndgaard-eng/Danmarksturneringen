@@ -8,13 +8,13 @@ export function startlistCSV(data){
   rows.push([h.label,dt(h.starts_at),s.lane,s.person,s.club,s.discipline,s.category,s.team])
  return '\uFEFF'+rows.map(r=>r.map(csvValue).join(';')).join('\r\n')
 }
-export function mountStartlists(panel,api){
+export function mountStartlists(panel,api,onChanged=()=>{}){
  let state, working=false
  const content=panel.querySelector('[data-startlist-content]'),status=panel.querySelector('[role=status]')
  const act=async(action='list',payload={})=>{
   if(working)return
   working=true;status.textContent='Henter …'
-  try{state=await api(action,payload);draw();status.textContent=action==='list'?'':'Ændringer gemt.'}
+  try{state=await api(action,payload);draw();if(action!=='list')onChanged();status.textContent=action==='list'?'':'Ændringer gemt.'}
   catch(e){status.textContent=e.message}
   finally{working=false}
  }
