@@ -57,27 +57,31 @@ export function programPayload(state){
 }
 export function programState(snapshot,event){
  return {revision:snapshot.program?.revision??null,end_day:snapshot.program?.end_day??event.day,
- opens_at:localTime(snapshot.program?.opens_at),locked:snapshot.has_bookings,
+ opens_at:localTime(snapshot.program?.opens_at),locked:Boolean(snapshot.append_only??snapshot.has_bookings),
+ existingDisciplineIds:snapshot.disciplines.map(d=>d.id),existingSlotIds:snapshot.slots.map(s=>s.id),originalEndDay:snapshot.program?.end_day??event.day,
  disciplines:snapshot.disciplines.map(d=>({...d,team_only:Boolean(d.team_only),shots:d.shots??'',description:d.description??'',team_enabled:d.team_size!==null,team_label:d.team_label??'',team_size:d.team_size??2,team_fee:d.team_fee??event.team_fee,classes:d.classes.map(c=>({...c,fee:c.fee??''}))})),
  slots:snapshot.slots.map(s=>({...s,starts_at:localTime(s.starts_at),ends_at:localTime(s.ends_at)}))}
+}
+export function extensionPayload(state){
+ return programPayload({...state,disciplines:state.disciplines.filter(d=>!state.existingDisciplineIds.includes(d.id)),slots:state.slots.filter(s=>!state.existingSlotIds.includes(s.id))})
 }
 const input=(scope,id,key,label,value,type='text',extra='')=>`<label>${label}<input data-scope="${scope}" data-key="${key}" data-ref="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`
 const check=(scope,id,key,label,value)=>`<label><input type="checkbox" data-scope="${scope}" data-key="${key}" data-ref="${id}" ${value?'checked':''}> ${esc(label)}</label>`
 const button=(action,label,id='',cls='')=>`<button type="button" class="${cls}" data-program-action="${action}" data-ref="${id}">${label}</button>`
 export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
  if(!panel)return
- let state,busy=false
+ let state,busy=false,dirty=false
  const content=panel.querySelector('[data-program-content]')
  const feedback=panel.querySelector('[data-program-feedback]')
  const setFeedback=(message,error=false)=>{feedback.textContent=message;feedback.className=error?'notice':''}
  function render(){
-  content.innerHTML=`<fieldset ${state.locked?'disabled':''}>
-  <p>Programkladde. Opsætningen påvirker endnu ikke det eksisterende offentlige tilmeldingsflow.</p>
-  ${state.locked?'<p class="notice">Programmet er låst, når der er tilmeldinger.</p>':''}
-  <div class="grid">${input('program','','end_day','Sidste stævnedag',state.end_day,'date','required')}
-  ${input('program','','opens_at','Tilmeldingen åbner (dansk tid)',state.opens_at,'datetime-local')}</div>
+  content.innerHTML=`<fieldset>
+  <p>Tilføj discipliner og skydetider til stævneprogrammet.</p>
+  ${state.locked?'<p class="notice">Eksisterende discipliner og skydetider er beskyttet. Du kan fortsat tilføje nye og forlænge stævneperioden.</p>':''}
+  <div class="grid">${input('program','','end_day','Sidste stævnedag',state.end_day,'date','required'+(state.locked?' min='+esc(state.originalEndDay):''))}
+  ${input('program','','opens_at','Tilmeldingen åbner (dansk tid)',state.opens_at,'datetime-local',state.locked?'disabled':'')}</div>
   <h3>Discipliner og gebyrer</h3>
-  ${state.disciplines.map((d,i)=>`<article class="program-card"><div class="row"><strong>${esc(d.label||'Disciplin '+(i+1))}</strong>${button('remove-discipline','Fjern disciplin',d.id,'danger')}</div>
+  ${state.disciplines.map((d,i)=>`<article class="program-card"><fieldset ${state.locked&&state.existingDisciplineIds.includes(d.id)?'disabled':''}><div class="row"><strong>${esc(d.label||'Disciplin '+(i+1))}</strong>${button('remove-discipline','Fjern disciplin',d.id,'danger')}</div>
   <div class="grid">${disciplineSelect(d)}${d.team_only?'':input('discipline',d.id,'individual_fee','Standardpris pr. individuel start',d.individual_fee,'number','required min="0" max="100000"')}</div>
   <div class="row">${check('discipline',d.id,'slot_required','Skydetid skal vælges',d.slot_required)}${d.team_only?'':check('discipline',d.id,'team_enabled','Tillad hold',d.team_enabled)}</div>
   ${d.team_only?`<div class="grid">${input('discipline',d.id,'shots','Antal skud pr. skytte (valgfrit)',d.shots??'','number','min="0" max="10000"')}</div>
@@ -86,13 +90,13 @@ export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
   ${d.team_only?'':`<details data-class-details="${d.id}"><summary>Klasser og individuelle særpriser (${d.classes.length} valgt)</summary>
   <div class="row">${button('all-classes','Vælg alle',d.id)}${button('no-classes','Fjern alle',d.id)}</div>
   <div class="program-class-grid">${classes.map(c=>{const selected=d.classes.find(x=>x.category===c.id);return `<div class="program-class-row">${check('class',d.id,String(c.id),c.label,!!selected)}${selected?input('class-fee',d.id,String(c.id),'Særpris (kr.)',selected.fee,'number','min="0" max="100000" placeholder="Standardpris"'):''}</div>`}).join('')}</div>
-  <p><small>Blank særpris bruger disciplinens standardpris.</small></p></details>`}</article>`).join('')}
+  <p><small>Blank særpris bruger disciplinens standardpris.</small></p></details>`}</fieldset></article>`).join('')}
   <div class="row">${button('add-discipline','+ Tilføj disciplin')}</div>
   <h3>Skydetider og kapacitet</h3><p>Et skydehold kan være tilgængeligt for én eller flere discipliner. Alle deler de samme pladser.</p>
-  ${state.slots.map((s,i)=>`<article class="program-card"><div class="row"><strong>${esc(s.label||'Skydehold '+(i+1))}</strong>${button('remove-slot','Fjern skydetid',s.id,'danger')}</div>
+  ${state.slots.map((s,i)=>`<article class="program-card"><fieldset ${state.locked&&state.existingSlotIds.includes(s.id)?'disabled':''}><div class="row"><strong>${esc(s.label||'Skydehold '+(i+1))}</strong>${button('remove-slot','Fjern skydetid',s.id,'danger')}</div>
   <div class="grid">${input('slot',s.id,'label','Navn (valgfrit)',s.label,'text','maxlength="100"')}${input('slot',s.id,'starts_at','Start (dansk tid)',s.starts_at,'datetime-local','required')}${input('slot',s.id,'ends_at','Slut (dansk tid)',s.ends_at,'datetime-local','required')}${input('slot',s.id,'capacity','Pladser i alt',s.capacity,'number','required min="1" max="1000"')}</div>
-  <div class="row">${state.disciplines.map(d=>check('slot-disc',s.id,d.id,d.label||'Ikke navngivet',s.disciplines.includes(d.id))).join('')}</div></article>`).join('')}
-  <div class="row">${button('add-slot','+ Tilføj skydetid')}${state.locked?'':button('save','Gem programkladde','','primary')}</div>
+  <div class="row">${state.disciplines.map(d=>check('slot-disc',s.id,d.id,d.label||'Ikke navngivet',s.disciplines.includes(d.id))).join('')}</div></fieldset></article>`).join('')}
+  <div class="row">${button('add-slot','+ Tilføj skydetid')}${button('save',state.locked?'Gem udvidelse':'Gem program','','primary')}</div>
   </fieldset>`
  }
  function redraw(){
@@ -101,7 +105,7 @@ export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
   for(const d of content.querySelectorAll('details[data-class-details]'))if(open.includes(d.dataset.classDetails))d.open=true
  }
  async function load(){
-  if(state||busy)return
+  if(busy||dirty)return
   busy=true
   try{state=programState(await api('list'),event);render();setFeedback('')}
   catch(err){setFeedback(err.message,true)}
@@ -109,7 +113,8 @@ export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
  }
  panel.addEventListener('toggle',()=>{if(panel.open)load()})
  content.addEventListener('input',e=>{
-  if(busy||!state||state.locked||!(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement))return
+  if(busy||!state||e.target.matches(':disabled')||!(e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target instanceof HTMLTextAreaElement))return
+  dirty=true
   const t=e.target,{scope,key,ref}=t.dataset
   const d=state.disciplines.find(x=>x.id===ref),s=state.slots.find(x=>x.id===ref)
   if(scope==='program')state[key]=t.value
@@ -129,7 +134,7 @@ export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
   if(scope==='slot-disc'&&s){if(t.checked&&!s.disciplines.includes(key))s.disciplines.push(key);else if(!t.checked)s.disciplines=s.disciplines.filter(x=>x!==key)}
  })
  content.addEventListener('click',async e=>{
-  if(busy||!state||state.locked||!(e.target instanceof HTMLButtonElement))return
+  if(busy||!state||e.target.matches(':disabled')||!(e.target instanceof HTMLButtonElement))return
   const {programAction:action,ref}=e.target.dataset
   if(!action)return
   const d=state.disciplines.find(x=>x.id===ref)
@@ -142,11 +147,11 @@ export function mountProgram(panel,event,classes,api,onSaved=()=>{}){
   if(action==='save'){
    for(const input of content.querySelectorAll('input,select,textarea'))if(!input.checkValidity()){input.reportValidity();return}
    busy=true;content.inert=true
-   try{const snapshot=await api('save',programPayload(state));state=programState(snapshot,event);render();onSaved(snapshot);setFeedback('Programkladden er gemt. Det offentlige tilmeldingsflow er uændret.')}
+   try{const snapshot=await api(state.locked?'extend':'save',state.locked?extensionPayload(state):programPayload(state));state=programState(snapshot,event);dirty=false;render();onSaved(snapshot);setFeedback('Stævneprogrammet er gemt.')}
    catch(err){setFeedback(err.message,true)}
    finally{busy=false;content.inert=false}
    return
   }
-  redraw();setFeedback('')
+  dirty=true;redraw();setFeedback('')
  })
 }

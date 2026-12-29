@@ -13,3 +13,10 @@ test('CSV ordered by lane and excludes unassigned starts; escapes spreadsheet fo
  assert.ok(!csv.includes('Not allocated'))
  assert.equal(csvValue('=1+1'),'"\'=1+1"')
 })
+test('manual skydehold can serve several disciplines, chosen slots remain exact',()=>{
+ const h={id:'multi',slot:null,disciplines:['d','m']}
+ assert.deepEqual(eligibleHeats({slot:null,discipline_id:'d'},[h]),[h])
+ assert.deepEqual(eligibleHeats({slot:null,discipline_id:'m'},[h]),[h])
+ assert.deepEqual(eligibleHeats({slot:null,discipline_id:'x'},[h]),[])
+ assert.deepEqual(eligibleHeats({slot:'s',discipline_id:'m'},[h]),[])
+})

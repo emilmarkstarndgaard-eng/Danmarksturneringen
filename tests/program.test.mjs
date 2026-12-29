@@ -46,3 +46,15 @@ test('Mixed team is a distinct competition with common class by default and opti
  selectDiscipline(d,'10 m luftpistol')
  assert.equal(d.team_only,false);assert.equal(d.team_enabled,false);assert.deepEqual(d.classes,[])
 })
+test('append-only payload includes only added disciplines and slots, retaining references to original disciplines',async()=>{
+ const {extensionPayload}=await import('../staevner/program.mjs')
+ const old={id:'a',label:'Old',individual_fee:100,slot_required:false,team_size:null,classes:[{category:6,fee:null}]}
+ const snapshot={program:{revision:'r',end_day:'2027-02-07',opens_at:null},has_bookings:true,append_only:true,disciplines:[old],slots:[]}
+ const state=programState(snapshot,{day:'2027-02-07',team_fee:100})
+ state.disciplines.push({...state.disciplines[0],id:'b',label:'New'})
+ state.slots.push({id:'s',label:'Extra',starts_at:'2027-02-07T10:00',ends_at:'2027-02-07T11:00',capacity:5,disciplines:['a','b']})
+ const p=extensionPayload(state)
+ assert.deepEqual(p.disciplines.map(d=>d.id),['b'])
+ assert.deepEqual(p.slots[0].disciplines,['a','b'])
+ assert.equal(p.revision,'r')
+})
