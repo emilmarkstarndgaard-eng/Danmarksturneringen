@@ -1,3 +1,4 @@
+import {creationPayload,eventCreateMarkup} from './event-create.mjs'
 import {mountResults} from './results.mjs'
 import {mountPublication,showPublicStartlist} from './startlist-publication.mjs'
 import {mountStartlists} from './startlists.mjs'
@@ -28,6 +29,7 @@ async function request(path,body,auth=false){
  return value
 }
 const rpc=(action,payload)=>request('/rest/v1/rpc/pistol_portal',{action,eid:event?.id,payload},true)
+const eventAdminRpc=(action,payload={})=>request('/rest/v1/rpc/pistol_event_admin',{action,payload},true)
 const paymentRpc=(action,payload={})=>request('/rest/v1/rpc/pistol_payments',{action,eid:event.id,payload},true)
 async function run(fn){
  if(busy)return
@@ -125,7 +127,8 @@ async function load(id){
  accountView()
  if(id&&data.events.some(e=>e.id===id))return openEvent(id)
  event=undefined;guestMode=false
- $('#content').innerHTML=`<div class="event-list">${data.events.map(card).join('')||'<div class="events-empty">Der er ingen offentliggjorte stævner i øjeblikket.</div>'}</div>`
+ const canCreate=data.mail?Boolean((await eventAdminRpc('capabilities')).can_create):false
+ $('#content').innerHTML=`<div class="event-list">${canCreate?eventCreateMarkup():''}${data.events.map(card).join('')||'<div class="events-empty">Der er ingen offentliggjorte stævner i øjeblikket.</div>'}</div>`
 }
 function table(headers,lines){
  return `<div class="scroll"><table><thead><tr>${headers.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${lines.map(line=>'<tr>'+line.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')}</tbody></table></div>`
@@ -391,6 +394,10 @@ document.addEventListener('click',({target:t})=>{
   $('#login-email').focus()
   return
  }
+ if(action==='new-event'||action==='cancel-new-event'){
+  const form=$('#new-event'),button=$('[data-action=new-event]');if(!form||!button)return
+  const show=action==='new-event'&&form.hidden;form.hidden=!show;button.setAttribute('aria-expanded',String(show));if(show)form.querySelector('[name="title"]').focus();return
+ }
  if(action==='edit-facts'){
   if(!event?.manager)return
   chooseAdminTab('setup');const details=$('.event-setup');details.open=true
@@ -440,6 +447,10 @@ document.addEventListener('submit',e=>{
  if(!(form instanceof HTMLFormElement))return
  run(async()=>{
  if(form.id==='login')return login(form)
+ if(form.id==='new-event'){
+  const created=await eventAdminRpc('create',creationPayload(Object.fromEntries(new FormData(form))))
+  activeAdminTab='setup';await load(created.id);return
+ }
  if(form.id==='settings'){
  /** @type {Record<string,FormDataEntryValue|boolean>} */
  const next=Object.fromEntries(new FormData(form))
