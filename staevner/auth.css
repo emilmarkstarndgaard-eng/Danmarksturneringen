@@ -154,3 +154,25 @@
 .public-startlist-details{padding:0;border:0;margin:0;background:transparent}
 .public-startlist-details>summary{cursor:pointer;font-size:1.04rem;font-weight:650}
 .public-startlist-details>summary .event-muted{font-size:.84rem;font-weight:400}
+
+/* Manager workspace: compact event identity, one working area at a time. */
+.admin-event-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin:0 0 16px}
+.admin-event-heading h2{font-size:clamp(1.45rem,3vw,2rem);line-height:1.2;letter-spacing:-.025em;margin:0 0 5px}
+.admin-event-heading p{margin:0}
+.admin-tabs{position:sticky;top:0;z-index:5;gap:5px;margin:0 0 18px;padding:7px;background:#fff;border:1px solid var(--pk-border);border-radius:var(--pk-card-radius);box-shadow:0 3px 12px #102e4209;align-items:stretch}
+.admin-tabs button{flex:1 0 auto;white-space:nowrap;border-radius:var(--pk-control-radius);padding:11px 12px;font-size:.92rem}
+.admin-workspace-panel{scroll-margin-top:78px}
+.admin-workspace-panel>.admin-panel-title{font-size:1.35rem;margin:0 0 18px}
+.admin-event-info .event-card-top h2{font-size:1.2rem}
+#admin-overview #event-release{padding:20px 24px}
+#admin-overview #event-release .event-card-top{align-items:center;margin-bottom:8px}
+#admin-overview #event-release .event-card-top .row{margin:0}
+#admin-overview #event-release>p{margin:0}
+@media(max-width:700px){
+ .admin-tabs{position:static;gap:4px;padding:5px}
+ .admin-tabs button{flex:1 1 auto;padding:9px 10px;font-size:.86rem}
+ .admin-workspace-panel{scroll-margin-top:12px}
+}
+[data-sl-section]{padding:14px 16px;background:var(--pk-subtle)}
+[data-sl-section][open]>summary{margin-bottom:14px}
+[data-sl-section] .startlist-heat,[data-sl-section] .startlist-manual{background:#fff}
