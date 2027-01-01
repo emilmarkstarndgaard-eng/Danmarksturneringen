@@ -58,3 +58,23 @@ test('append-only payload includes only added disciplines and slots, retaining r
  assert.deepEqual(p.slots[0].disciplines,['a','b'])
  assert.equal(p.revision,'r')
 })
+
+test('booked programme retains full editable payload and row-specific protection metadata',()=>{
+ const snapshot={program:{revision:'rev',end_day:'2027-02-07'},append_only:true,
+  protected_disciplines:['used'],protected_slots:['chosen'],used_classes:[{discipline:'used',category:6}],
+  disciplines:[{id:'used',label:'10 m luftpistol',individual_fee:100,slot_required:true,team_size:null,classes:[{category:6,fee:null}]},
+  {id:'unused',label:'25 m sportpistol',individual_fee:100,slot_required:false,team_size:null,classes:[{category:6,fee:null}]}],
+  slots:[{id:'chosen',label:'Tid',starts_at:'2027-02-07T08:00:00Z',ends_at:'2027-02-07T10:00:00Z',capacity:12,disciplines:['used'],booked:3}]}
+ const state=programState(snapshot,{day:'2027-02-07',team_fee:100})
+ assert.deepEqual(state.protectedDisciplineIds,['used'])
+ assert.deepEqual(state.protectedSlotIds,['chosen'])
+ assert.deepEqual(state.usedClasses,[{discipline:'used',category:6}])
+ state.disciplines[0].individual_fee=125
+ state.disciplines[0].classes[0].fee=75
+ state.disciplines[1].label='25 m grovpistol'
+ const payload=programPayload(state)
+ assert.equal(payload.disciplines[0].individual_fee,125)
+ assert.equal(payload.disciplines[0].classes[0].fee,75)
+ assert.equal(payload.disciplines[1].label,'25 m grovpistol')
+ assert.equal(payload.slots[0].id,'chosen')
+})

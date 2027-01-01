@@ -267,7 +267,7 @@ async function openEvent(id,register=false){
      summary.hidden=true;summary.after(heading)
     }
    }
-   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>{chooseAdminTab(b.dataset.adminTab);$('.admin-tabs').scrollIntoView({block:'nearest'})}))
+   document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>{chooseAdminTab(b.dataset.adminTab);$('.admin-tabs').scrollIntoView({block:'nearest'});if(b.dataset.adminTab==='payments')run(refreshPayments)}))
    chooseAdminTab(activeAdminTab)
   }
   if(event.program_mode)drawPayments();else await refreshPayments()

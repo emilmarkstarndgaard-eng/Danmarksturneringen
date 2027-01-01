@@ -1,0 +1,41 @@
+begin;
+do $$
+declare e uuid; a uuid; d uuid:=gen_random_uuid(); unused uuid:=gen_random_uuid(); sh uuid:=gen_random_uuid(); r uuid:=gen_random_uuid(); sl uuid:=gen_random_uuid(); day date:=current_date+10; snap jsonb; p jsonb; ds jsonb; before_start jsonb; before_fee int;
+begin
+ select account into a from pistol_events.managers limit 1;
+ insert into pistol_events.events(title,day,venue,deadline,individual_fee,team_fee,lanes,active,program_mode)
+ values('Test programredigering',day,'Test',day-1,100,100,5,4,true) returning id into e;
+ insert into pistol_events.managers values(e,a);
+ insert into pistol_events.programs(event,end_day) values(e,day);
+ insert into pistol_events.program_disciplines(event,id,label,individual_fee,slot_required) values(e,d,'Individuel',100,true),(e,unused,'Ubrugt',100,false);
+ insert into pistol_events.program_classes(event,discipline,category) values(e,d,6),(e,unused,6);
+ insert into pistol_events.program_slots(event,id,label,starts_at,ends_at,capacity) values(e,sl,'Valgt',day+time '09:00',day+time '11:00',4);
+ insert into pistol_events.program_slot_disciplines values(e,sl,d);
+ insert into pistol_events.program_shooters(event,id,contact,person,club) values(e,sh,'fixture@example.com','Fiktiv A','A');
+ insert into pistol_events.program_starts(event,id,shooter,discipline,category,slot,individual) values(e,r,sh,d,6,sl,true);
+ select to_jsonb(s) into before_start from pistol_events.program_starts s where event=e;
+ perform set_config('request.jwt.claim.sub','',true);
+ begin perform public.pistol_event_program('edit',e,'{}'); raise exception 'unauthorized accepted'; exception when others then assert sqlerrm='Ingen adgang'; end;
+ perform set_config('request.jwt.claim.sub',a::text,true);
+ snap:=public.pistol_event_program('list',e);
+ assert snap->'protected_disciplines'=jsonb_build_array(d);
+ assert snap->'protected_slots'=jsonb_build_array(sl);
+ select jsonb_agg(case when (j->>'id')::uuid=d then j||jsonb_build_object('individual_fee',125,'description','Ny info') else j||jsonb_build_object('label','Ny disciplin') end) into ds from jsonb_array_elements(snap->'disciplines') j;
+ p:=snap->'program'||jsonb_build_object('disciplines',ds,'slots',snap->'slots');
+ begin perform public.pistol_event_program('edit',e,p); raise exception 'unconfirmed price accepted'; exception when others then assert sqlerrm='Bekræft ændring af gebyrer for eksisterende tilmeldinger'; end;
+ assert (select amount=100 from pistol_events.program_fee_items(e));
+ snap:=public.pistol_event_program('edit',e,p||jsonb_build_object('confirm_fee_change',true));
+ assert (select amount=125 from pistol_events.program_fee_items(e));
+ assert (select label='Ny disciplin' from pistol_events.program_disciplines where event=e and id=unused);
+ assert (select to_jsonb(s)=before_start from pistol_events.program_starts s where event=e);
+ begin perform public.pistol_event_program('edit',e,p); raise exception 'stale revision accepted'; exception when others then assert sqlerrm='Programmet er ændret. Genindlæs siden'; end;
+ p:=snap->'program'||jsonb_build_object('disciplines',snap->'disciplines','slots',snap->'slots');
+ select jsonb_agg(case when (j->>'id')::uuid=d then j||jsonb_build_object('label','Ødelagt') else j end) into ds from jsonb_array_elements(snap->'disciplines') j;
+ begin perform public.pistol_event_program('edit',e,p||jsonb_build_object('disciplines',ds)); raise exception 'used discipline changed'; exception when others then assert sqlerrm='Konkurrenceformen for en disciplin i brug er beskyttet'; end;
+ begin perform public.pistol_event_program('edit',e,p||jsonb_build_object('slots','[]'::jsonb)); raise exception 'used slot deleted'; exception when others then assert sqlerrm='En skydetid i brug kan ikke fjernes'; end;
+ select jsonb_agg(j) into ds from jsonb_array_elements(snap->'disciplines') j where (j->>'id')::uuid=d;
+ snap:=public.pistol_event_program('edit',e,p||jsonb_build_object('disciplines',ds));
+ assert jsonb_array_length(snap->'disciplines')=1;
+ assert (select to_jsonb(s)=before_start from pistol_events.program_starts s where event=e);
+end $$;
+rollback;

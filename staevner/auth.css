@@ -176,3 +176,15 @@
 [data-sl-section]{padding:14px 16px;background:var(--pk-subtle)}
 [data-sl-section][open]>summary{margin-bottom:14px}
 [data-sl-section] .startlist-heat,[data-sl-section] .startlist-manual{background:#fff}
+
+/* Programme editor: distinct functional groups and readable cards. */
+.program-group{border:1px solid var(--pk-border);border-radius:12px;padding:18px;margin:18px 0;background:#fff}
+#program-panel .program-group>h3{margin:-18px -18px 18px;padding:13px 18px;background:var(--pk-soft);border-radius:11px 11px 0 0;border-bottom:1px solid var(--pk-border);border-left:4px solid var(--pk-teal);color:var(--pk-navy);font-size:1.07rem}
+#program-panel .program-period>h3{background:#e8f0f4;border-left-color:#3e718c}
+#program-panel .program-disciplines>h3{background:#e2f2ef;border-left-color:var(--pk-teal)}
+#program-panel .program-times>h3{background:#e9edf7;border-left-color:#5b6593}
+.program-group .program-card{border:1px solid var(--pk-border);border-radius:10px;padding:16px;background:#fff;box-shadow:none}
+.program-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-16px -16px 16px;padding:12px 16px;border-bottom:1px solid var(--pk-border);background:var(--pk-subtle);border-radius:9px 9px 0 0}
+.program-card-head strong{font-size:1.05rem}
+.program-in-use{font-size:.8rem;color:var(--pk-muted);background:var(--pk-soft);padding:4px 9px;border-radius:20px}
+.program-save{display:flex;justify-content:flex-end;position:sticky;bottom:0;background:#fff;border-top:1px solid var(--pk-border);padding:12px 0;z-index:2}
