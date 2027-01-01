@@ -1,3 +1,4 @@
+import {releaseStatus,eventReleaseMarkup,releaseConfirm} from './event-release.mjs'
 import {creationPayload,eventCreateMarkup} from './event-create.mjs'
 import {mountResults} from './results.mjs'
 import {mountPublication,showPublicStartlist} from './startlist-publication.mjs'
@@ -91,7 +92,7 @@ async function login(form){
   form.removeAttribute('aria-busy')
  }
 }
-const status=e=>!e.published?'Kladde · skjult':e.accepting?'Åben for tilmelding':'Tilmelding lukket'
+const status=releaseStatus
 const btn=(action,label,id='',cls='')=>`<button type="button" class="${cls}" data-action="${action}" data-id="${id}">${label}</button>`
 const category=id=>data.classes.find(c=>c.id===Number(id))?.label
 const mate=r=>rows.find(x=>x.id===r.partner)?.person||(r.partner?'Makker på anden tilmelding':r.mixed?'Søger makker':'–')
@@ -176,7 +177,7 @@ export function setup(e){
  <h4>Kapacitet (kun arrangør)</h4><div class="grid">${[
  ['lanes','Fysiske baner'],['active','Aktive baner']
  ].map(([k,l])=>field(k,l,e[k],'number','min="1"')).join('')}</div></div>
- <div class="row">${e.program_mode&&!e.program_live?'<p class="event-muted">Offentlig tilmelding er låst, indtil det nye tilmeldingsflow er godkendt.</p>':check('published','Offentliggør stævne',e.published)+check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
+ <div class="row">${e.program_mode?'':check('published','Offentliggør stævne',e.published)+check('opened','Åbn tilmelding',e.opened)}<button type="submit">Gem opsætning</button></div></form></details>`
 }
 export const hasLegacyData=(entries,payments)=>entries.length>0||payments.length>0
 let activeAdminTab='setup'
@@ -210,6 +211,7 @@ async function openEvent(id,register=false){
  <div id="event-fact-summary">${eventFacts(event)}</div>
  ${manager?`<div class="event-facts-edit">${btn('edit-facts','Redigér oplysninger','','text-action')}</div>`:''}
  ${event.description?.trim()?`<section class="event-description"><h2>Yderligere information</h2><p>${esc(event.description)}</p></section>`:''}
+ ${manager&&event.program_mode?eventReleaseMarkup(event):''}
  ${manager&&event.program_mode?'<nav class="admin-tabs" aria-label="Stævneadministration"><button type="button" data-admin-tab="setup">Opsætning</button><button type="button" data-admin-tab="registrations">Tilmeldinger</button><button type="button" data-admin-tab="startlists">Startlister</button><button type="button" data-admin-tab="results">Resultater</button><button type="button" data-admin-tab="payments">Betaling</button></nav>':''}
  ${manager?setup(event)+'<details id="program-panel"><summary>Discipliner og skydetider (programkladde)</summary><div data-program-feedback role="status"></div><div data-program-content>Henter program …</div></details><details id="booking-preview"><summary>Forhåndsvis ny deltagerformular</summary><p class="booking-preview-note">Kun arrangørens prøvevisning. Ingen tilmeldinger gemmes, og ingen mails sendes. Åbn panelet igen efter ændringer i programkladden.</p><div data-booking-preview></div></details>':''}
  ${manager&&event.program_mode?'<details id="program-admin"><summary>Tilmeldinger</summary><p class="booking-preview-note">Arrangørens gemte tilmeldinger i den nye model. Kvitteringsmail sendes kun for offentliggjorte stævner.</p><div data-program-admin-content>Åbn for at hente tilmeldinger.</div></details>':''}
@@ -420,6 +422,13 @@ document.addEventListener('click',({target:t})=>{
  if(action==='open')await openEvent(id)
  if(action==='register')await openEvent(id,true)
  if(action==='back')await load()
+ if(action==='event-release'){
+  if(!event?.manager||!event.program_mode||!Object.hasOwn(releaseConfirm,id))return
+  if(!confirm(releaseConfirm[id]))return
+  await request('/rest/v1/rpc/pistol_event_release',{action:id,eid:event.id,payload:{previous:settings}},true)
+  await load(event.id)
+  return
+ }
  if(action==='csv')csv()
  if(action==='payment-refresh')await refreshPayments()
  if(action==='payment-cash'||action==='payment-mobilepay'){
@@ -454,8 +463,8 @@ document.addEventListener('submit',e=>{
  if(form.id==='settings'){
  /** @type {Record<string,FormDataEntryValue|boolean>} */
  const next=Object.fromEntries(new FormData(form))
- for(const k of ['opened','published'])next[k]=new FormData(form).has(k)
- if(next.opened&&next.published&&!event.accepting&&!confirm('Åbn offentlig tilmelding nu?'))return
+ for(const k of ['opened','published'])next[k]=event.program_mode?event[k]:new FormData(form).has(k)
+ if(!event.program_mode&&next.opened&&next.published&&!event.accepting&&!confirm('Åbn offentlig tilmelding nu?'))return
  await rpc('settings',{previous:settings,next})
  return load(event.id)
  }
